@@ -188,6 +188,16 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
       <button id="monitorSearchBtn" type="button" class="ui-btn small-btn">Cari</button>
       <div id="monitorSearchResults" style="flex-basis:100%;"></div>
     </div>
+    <section class="monitoring-calendar-wrap" aria-label="Kalender realisasi">
+      <div class="monitoring-calendar-title"><strong>📅 Tanggal Realisasi</strong><small>Pilih tanggal bertanda hijau untuk melihat data. Pilih tanggal awal lalu tanggal akhir untuk rentang.</small></div>
+      <div class="realization-calendar monitoring-calendar">
+        <div class="realization-calendar-head"><button type="button" id="monitoringMonthPrev" aria-label="Bulan sebelumnya">‹</button><strong id="monitoringMonthLabel">Bulan</strong><button type="button" id="monitoringMonthNext" aria-label="Bulan berikutnya">›</button></div>
+        <div class="realization-calendar-grid realization-weekdays" aria-hidden="true"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div>
+        <div id="monitoringAvailableDates" class="realization-calendar-grid"></div>
+        <div class="realization-calendar-legend"><span><i></i> Ada realisasi</span><span><b></b> Rentang dipilih</span></div>
+      </div>
+      <div class="monitoring-calendar-range"><span id="monitoringSelectedRange">Pilih tanggal realisasi</span><button type="button" id="monitoringClearRange">Reset tanggal</button></div>
+    </section>
     <div class="monitoring-route-controls" aria-label="Kontrol rekam dan video">
       <button id="monitoringRecordBtn" type="button" aria-pressed="false">▶ Rekam GPS</button>
       <label for="monitoringVideoDuration">Durasi</label>
