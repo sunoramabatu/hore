@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.31-MONITORING-REALIZATION-MERGE";
+window.OYONID_BUILD = "V14.0.33-MONITORING-CALENDAR-RANGE";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -4157,6 +4157,8 @@ function openMonitoringPage(){
   v14SetPage("monitoring");
   const startDate=document.getElementById("monitoringStartDate")?.value,endDate=document.getElementById("monitoringEndDate")?.value;
   if(startDate&&endDate)v14SetRealizationRange(startDate,endDate);
+  v13CalendarMonth=v13SelectedDate().slice(0,7);
+  v14RenderMonitoringCalendar();
   v13SetRecordingUI(!!v13ActiveRoute);
   const distanceSelect=document.getElementById("monitorDistanceFilter");if(distanceSelect)distanceSelect.value=v14AppliedDistanceFilter;
   const distanceButton=document.getElementById("monitorDistanceApplyBtn");if(distanceButton)distanceButton.textContent="Tampilkan";
@@ -4302,6 +4304,35 @@ function v131InitMonitoringRange(){
   v131RenderMonitoring();
 }
 let v13CalendarMonth = "";
+function v14RenderMonitoringCalendar(){
+  const host=document.getElementById("monitoringAvailableDates");if(!host)return;
+  const counts=new Map();
+  v131AllCompletedRecords().forEach(item=>{if(item?.dayKey&&/^\\d{4}-\\d{2}-\\d{2}$/.test(item.dayKey))counts.set(item.dayKey,(counts.get(item.dayKey)||0)+1);});
+  (Array.isArray(v13RouteSessions)?v13RouteSessions:[]).forEach(item=>{const key=v131MonitoringDayKey(item);if(key&&!counts.has(key))counts.set(key,0);});
+  const range=v14RealizationDateRange(),selected=v13SelectedDate(),monthKey=v13CalendarMonth||selected.slice(0,7),[year,month]=monthKey.split("-").map(Number);
+  if(!year||!month)return;
+  const date=new Date(year,month-1,1),label=date.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+  const labelEl=document.getElementById("monitoringMonthLabel");if(labelEl)labelEl.textContent=label.charAt(0).toUpperCase()+label.slice(1);
+  const offset=(date.getDay()+6)%7,days=new Date(year,month,0).getDate();let markup="";
+  for(let i=0;i<offset;i++)markup+='<span class="calendar-empty" aria-hidden="true"></span>';
+  for(let day=1;day<=days;day++){
+    const key=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),has=counts.has(key),count=counts.get(key)||0,active=key===range.start||key===range.end,in=key>=range.start&&key<=range.end;
+    markup+='<button type="button" class="realization-calendar-day'+(has?' has-data':'')+(active?' is-selected':'')+(in?' is-in-range':'')+'" data-monitoring-date="'+key+'" '+(has?'':'disabled')+' aria-pressed="'+(active?'true':'false')+'"><strong>'+day+'</strong>'+(has?'<small>'+(count||'R')+'</small>':'<i></i>')+'</button>';
+  }
+  for(let i=0;i<(7-((offset+days)%7))%7;i++)markup+='<span class="calendar-empty" aria-hidden="true"></span>';
+  host.innerHTML=markup;
+  const rangeLabel=document.getElementById("monitoringSelectedRange");if(rangeLabel)rangeLabel.textContent=range.start===range.end?range.start:range.start+" — "+range.end;
+}
+function v14PickMonitoringDate(picked){
+  if(!v14RealizationRangeStart||v14RealizationRangeEnd!==v14RealizationRangeStart)v14SetRealizationRange(picked,picked);
+  else if(picked<v14RealizationRangeStart)v14SetRealizationRange(picked,v14RealizationRangeStart);
+  else v14SetRealizationRange(v14RealizationRangeStart,picked);
+  v13CalendarMonth=picked.slice(0,7);
+  const start=document.getElementById("monitoringStartDate"),end=document.getElementById("monitoringEndDate");
+  if(start)start.value=v14RealizationRangeStart;if(end)end.value=v14RealizationRangeEnd;
+  v14RenderMonitoringCalendar();v131RenderMonitoring();v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();
+  updateRealizationSummary();
+}
 function v13RenderAvailableRealizationDates(){
   const host=document.getElementById("realizationAvailableDates");
   if(!host)return;
@@ -4983,6 +5014,10 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("realizationOpenBtn")?.addEventListener("click", openRealizationPanel);
   document.getElementById("monitoringOpenBtn")?.addEventListener("click", openMonitoringPage);
   document.getElementById("monitoringBackBtn")?.addEventListener("click", closeMonitoringPage);
+  document.getElementById("monitoringAvailableDates")?.addEventListener("click",e=>{const b=e.target.closest("[data-monitoring-date]");if(b&&!b.disabled)v14PickMonitoringDate(b.dataset.monitoringDate);});
+  document.getElementById("monitoringMonthPrev")?.addEventListener("click",()=>{v13ShiftCalendarMonth(-1);v14RenderMonitoringCalendar();});
+  document.getElementById("monitoringMonthNext")?.addEventListener("click",()=>{v13ShiftCalendarMonth(1);v14RenderMonitoringCalendar();});
+  document.getElementById("monitoringClearRange")?.addEventListener("click",()=>{const latest=[...v131AllCompletedRecords().map(x=>x.dayKey),...(v13RouteSessions||[]).map(v131MonitoringDayKey)].filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x)).sort().pop()||localDateTimeParts().dayKey;v14SetRealizationRange(latest,latest);v13CalendarMonth=latest.slice(0,7);const a=document.getElementById("monitoringStartDate"),b=document.getElementById("monitoringEndDate");if(a)a.value=latest;if(b)b.value=latest;v14RenderMonitoringCalendar();v131RenderMonitoring();});
   document.getElementById("monitoringRecordBtn")?.addEventListener("click",()=>{if(v13ActiveRoute)stopRouteRecording();else startRouteRecording();});
   document.getElementById("monitoringVideoDuration")?.addEventListener("change",e=>{const legacy=document.getElementById("quickVideoDuration");if(legacy)legacy.value=e.target.value;});
   document.getElementById("monitoringMakeVideoBtn")?.addEventListener("click",downloadRouteVideo);
@@ -5004,8 +5039,8 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("monitorHariSelect")?.addEventListener("change",e=>{const value=e.target.value;filterHariBacaAktif=value!=="ALL";indexHariBaca=Math.max(0,daftarHariBaca.indexOf(value));v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitoringApplyBtn")?.addEventListener("click",()=>{v131RenderMonitoring();v14RenderMonitoringMarkers();});
   document.getElementById("monitorAuditExportBtn")?.addEventListener("click",v14DownloadMonitoringAudit);
-  document.getElementById("monitoringStartDate")?.addEventListener("change",()=>{const a=document.getElementById("monitoringStartDate")?.value,b=document.getElementById("monitoringEndDate")?.value;if(a&&b)v14SetRealizationRange(a,b);v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
-  document.getElementById("monitoringEndDate")?.addEventListener("change",()=>{const a=document.getElementById("monitoringStartDate")?.value,b=document.getElementById("monitoringEndDate")?.value;if(a&&b)v14SetRealizationRange(a,b);v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
+  document.getElementById("monitoringStartDate")?.addEventListener("change",()=>{const a=document.getElementById("monitoringStartDate")?.value,b=document.getElementById("monitoringEndDate")?.value;if(a&&b){v14SetRealizationRange(a,b);v14RenderMonitoringCalendar();}v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
+  document.getElementById("monitoringEndDate")?.addEventListener("change",()=>{const a=document.getElementById("monitoringStartDate")?.value,b=document.getElementById("monitoringEndDate")?.value;if(a&&b){v14SetRealizationRange(a,b);v14RenderMonitoringCalendar();}v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitorSearchBtn")?.addEventListener("click",v14MonitoringSearch);
   document.getElementById("monitorSearchInput")?.addEventListener("keydown",e=>{if(e.key==="Enter")v14MonitoringSearch();});
   document.getElementById("realizationToMonitoringBtn")?.addEventListener("click", openMonitoringPage);
