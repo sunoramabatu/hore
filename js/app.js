@@ -843,9 +843,42 @@ function addMarkerToMap(marker) {
 
 }
 
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19
+// V14.0.35 — resilient basemap with automatic fallback if OSM tiles fail.
+let oyonBaseTileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  crossOrigin: true,
+  attribution: '&copy; OpenStreetMap contributors'
 }).addTo(map);
+let oyonTileErrorCount = 0;
+let oyonUsingFallbackTiles = false;
+oyonBaseTileLayer.on("tileerror", () => {
+  oyonTileErrorCount++;
+  if (oyonTileErrorCount >= 4 && !oyonUsingFallbackTiles) {
+    oyonUsingFallbackTiles = true;
+    try { map.removeLayer(oyonBaseTileLayer); } catch (e) {}
+    oyonBaseTileLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+      maxZoom: 20,
+      crossOrigin: true,
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+    }).addTo(map);
+    console.warn("OYONID: switched to fallback basemap after OSM tile errors.");
+  }
+});
+// A map initialized while a panel is hidden can retain a zero/stale viewport size.
+const oyonMapElement = document.getElementById("map");
+if (oyonMapElement && typeof ResizeObserver !== "undefined") {
+  const oyonMapResizeObserver = new ResizeObserver(() => {
+    requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+  });
+  oyonMapResizeObserver.observe(oyonMapElement);
+}
+window.addEventListener("orientationchange", () => {
+  setTimeout(() => map.invalidateSize({ pan: false }), 250);
+});
+window.addEventListener("resize", () => {
+  requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+});
+map.whenReady(() => setTimeout(() => map.invalidateSize({ pan: false }), 150));
 
 /* ======================
    AUTO VIEWPORT RENDER
