@@ -523,6 +523,31 @@ const statusText = document.getElementById("statusText");
 const searchBtn = document.getElementById("searchBtn");
 const searchInput = document.getElementById("searchInput");
 const zoomBtn = document.getElementById("zoomBtn");
+
+// V14.0.37 — visible Excel import progress; does not change the import/data pipeline.
+function oyonSetUploadProgress(title, detail, percent) {
+  const overlay = document.getElementById("oyonUploadProgress");
+  if (!overlay) return;
+  overlay.hidden = false;
+  overlay.setAttribute("aria-hidden", "false");
+  const titleNode = document.getElementById("oyonUploadProgressTitle");
+  const detailNode = document.getElementById("oyonUploadProgressDetail");
+  const bar = document.getElementById("oyonUploadProgressBar");
+  const value = document.getElementById("oyonUploadProgressValue");
+  if (titleNode) titleNode.textContent = title || "Memproses Excel";
+  if (detailNode) detailNode.textContent = detail || "Mohon tunggu, jangan tutup halaman.";
+  if (bar && Number.isFinite(Number(percent))) bar.style.width = Math.max(2, Math.min(100, Number(percent))) + "%";
+  if (value && Number.isFinite(Number(percent))) value.textContent = Math.round(Number(percent)) + "%";
+}
+function oyonHideUploadProgress(delay = 0) {
+  window.setTimeout(() => {
+    const overlay = document.getElementById("oyonUploadProgress");
+    if (!overlay) return;
+    overlay.hidden = true;
+    overlay.setAttribute("aria-hidden", "true");
+  }, Math.max(0, delay));
+}
+
 const downloadBtn = document.getElementById("downloadBtn");
 const clearSearchBtn = document.getElementById("clearSearchBtn");
 clearSearchBtn?.addEventListener("click", () => { searchInput.value=""; searchInput.focus(); document.getElementById("searchResults").innerHTML=""; });
@@ -1385,15 +1410,21 @@ upload.onchange = e => {
   catch (storageError) { console.warn("[OYONID] Nama file tidak dapat disimpan ke localStorage:", storageError); }
 
   const reader = new FileReader();
+  oyonSetUploadProgress("Menyiapkan file Excel", file.name, 3);
+  reader.onprogress = event => { if (event.lengthComputable) oyonSetUploadProgress("Membaca file Excel", file.name, 3 + (event.loaded / event.total) * 17); };
   reader.onload = async evt => {
+    try {
+    oyonSetUploadProgress("Mengamankan data lama", "Membuat backup sebelum upload", 22);
     try {
       await oyonCreatePreImportBackup();
     } catch (backupError) {
       console.error("[OYONID] Backup sebelum upload gagal:", backupError);
       showToast("❌ Upload dibatalkan: backup data sebelumnya gagal dibuat. Data lama tetap dipertahankan.");
       upload.value = "";
+      oyonHideUploadProgress(900);
       return;
     }
+    oyonSetUploadProgress("Membaca isi Excel", "Mengenali sheet dan kolom", 35);
     const wb = XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
     oyonUploadedWorkbook = wb;
 
@@ -1422,6 +1453,7 @@ upload.onchange = e => {
 
     // Foto adalah proses tambahan; kegagalannya tidak membatalkan pemuatan Excel.
     try {
+      oyonSetUploadProgress("Mengimpor foto", "Menyimpan foto pelanggan jika tersedia", 48);
       await oyonImportCustomerPhotosFromWorkbook(wb);
     } catch (photoImportError) {
       console.warn("[OYONID] Impor foto dari Excel dilewati:", photoImportError);
@@ -1466,6 +1498,7 @@ oyonMirrorLocal("originalHeaders", originalHeaders);
 oyonMirrorLocal("gpsNumberFormats", gpsNumberFormats);
 
 // Sheet 1 = daftar pelanggan aktif/tersisa.
+oyonSetUploadProgress("Memproses pelanggan", "Membaca daftar pelanggan dan riwayat selesai", 68);
 originalRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
 oyonMirrorLocal("sourceRows", originalRows);
 
@@ -1535,10 +1568,20 @@ workingRows = filterAlreadyCompletedRows(structuredClone(originalRows));
 
     // auto zoom setelah upload
     zoomToAllMarkers();
+    oyonSetUploadProgress("Selesai", `${"${originalRows.length}"} baris dibaca · ${"${workingRows.length}"} pelanggan tersisa`, 100);
+    oyonHideUploadProgress(1100);
+    } catch (importError) {
+      console.error("[OYONID] Proses upload Excel gagal:", importError);
+      showToast("❌ Upload Excel gagal diproses. Data sebelumnya dipertahankan jika proses belum selesai.");
+      oyonSetUploadProgress("Upload gagal", importError?.message || "Terjadi kesalahan saat memproses Excel", 100);
+      oyonHideUploadProgress(2200);
+    }
   };
   reader.onerror = () => {
     console.error("[OYONID] Gagal membaca file Excel:", reader.error);
     showToast("❌ File Excel gagal dibaca. Coba pilih file sekali lagi.");
+    oyonSetUploadProgress("Gagal membaca file", reader.error?.message || "File tidak dapat dibaca", 100);
+    oyonHideUploadProgress(2200);
   };
   reader.readAsArrayBuffer(file);
 };
