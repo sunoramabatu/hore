@@ -2135,3 +2135,34 @@ body.oyon-realization-active #playbackPhotoBox .playback-photo-data{font-size:10
   .mas-oyon-head{padding:9px 10px !important}
   .mas-oyon-head strong{font-size:15px !important}
 }
+
+
+/* V14.0.30 — keep customer photo preview clear of GPS recording and video controls. */
+body.oyon-realization-active #playbackPhotoBox.is-visible{
+  top:calc(31vh + 12px) !important;
+  bottom:auto !important;
+  left:auto !important;
+  right:10px !important;
+  width:min(210px,54vw) !important;
+  max-height:25vh !important;
+  overflow:auto !important;
+  z-index:8800 !important;
+  padding:6px 8px !important;
+  box-sizing:border-box !important;
+}
+body.oyon-realization-active #playbackPhotoBox #playbackPhotoImage{
+  width:100% !important;
+  height:clamp(66px,12vh,110px) !important;
+  object-fit:contain !important;
+}
+body.oyon-realization-active #playbackPhotoBox .photo-caption{
+  font-size:10px !important;
+  line-height:1.25 !important;
+}
+.playback-photo-close{
+  position:absolute !important;top:3px !important;right:3px !important;
+  z-index:2 !important;width:25px !important;height:25px !important;
+  min-height:25px !important;padding:0 !important;border:0 !important;
+  border-radius:50% !important;background:#14253b !important;color:#fff !important;
+  font-size:19px !important;line-height:22px !important;
+}
