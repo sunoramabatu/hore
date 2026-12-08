@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.29-VIDEO-CONTROLS-SIMPLIFIED";
+window.OYONID_BUILD = "V14.0.30-REALIZATION-MONITORING-UI-FIX";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -4120,13 +4120,10 @@ function v14RenderMonitoringMarkers(){
 
 function v14SetMonitoringDijVisibility(){
   const visible=document.getElementById("monitorShowDIJ")?.checked!==false;
-  const filter=v14AppliedDistanceFilter;
-  const range=v14MonitoringDateRange();
-  const eligible=new Set(v131AllCompletedRecords().filter(x=>x.dayKey>=range.start&&x.dayKey<=range.end).map(v14CompareRecord).filter(x=>filter==="ALL"||v14DistanceBucket(x.distance)===filter).map(x=>String(getMappedValue(x.row||{},"IDPEL")||x.row?.IDPEL||"")));
-  if(!Array.isArray(markers))return;
-  markers.filter(m=>m.type==="DIJ"||m.type==="DIL").forEach(m=>{
-    const id=String(getMappedValue(m.row||{},"IDPEL")||m.row?.IDPEL||"");
-    const allowed=m.type==="DIJ" && visible && (filter==="ALL"||eligible.has(id)) && (!filterHariBacaAktif || getHariBaca(m.row)===daftarHariBaca[indexHariBaca]);
+  if(!Array.isArray(markers)||!clusterGroup)return;
+  markers.filter(m=>m.type==="DIJ").forEach(m=>{
+    const dayAllowed=!filterHariBacaAktif || getHariBaca(m.row)===daftarHariBaca[indexHariBaca];
+    const allowed=visible && dayAllowed;
     if(allowed){if(!clusterGroup.hasLayer(m.marker))clusterGroup.addLayer(m.marker);}
     else if(clusterGroup.hasLayer(m.marker))clusterGroup.removeLayer(m.marker);
   });
@@ -4997,9 +4994,16 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("monitorDistanceFilter")?.addEventListener("change",()=>{const hint=document.getElementById("monitorDistanceApplyBtn");if(hint){hint.textContent="Tampilkan *";hint.setAttribute("aria-label","Terapkan filter jarak yang dipilih");}});
   document.getElementById("monitoringMinBtn")?.addEventListener("click",v14ToggleMonitoringMenu);
   document.getElementById("monitorDistanceApplyBtn")?.addEventListener("click",v14ApplyMonitoringDistanceFilter);
-  document.getElementById("monitorShowDIJ")?.addEventListener("change",v14SetMonitoringDijVisibility);
+  document.getElementById("monitorShowDIJ")?.addEventListener("change",()=>{v14SetMonitoringDijVisibility();});
   document.getElementById("monitorShowActual")?.addEventListener("change",v14RenderMonitoringMarkers);
-  document.getElementById("monitorShowOrder")?.addEventListener("change",()=>{showOrderNumbers=!!document.getElementById("monitorShowOrder")?.checked;markers.filter(m=>m.type==="DIJ").forEach(m=>{const color=getColor(getHariBaca(m.row));const size=[35,35];m.marker.setIcon(L.divIcon({html:makeUrutanMarkerHTML(m.row,color),iconSize:size,iconAnchor:[17.5,17.5],className:"urutan-baca-marker"}));});});
+  document.getElementById("monitorShowOrder")?.addEventListener("change",()=>{
+    showOrderNumbers=!!document.getElementById("monitorShowOrder")?.checked;
+    try{localStorage.setItem("oyon_show_order_numbers",String(showOrderNumbers));}catch(e){}
+    markers.filter(m=>m.type==="DIJ").forEach(m=>{
+      const color=getColor(getHariBaca(m.row)),size=[35,35];
+      m.marker.setIcon(L.divIcon({html:makeUrutanMarkerHTML(m.row,color),iconSize:size,iconAnchor:[17.5,17.5],className:"urutan-baca-marker"}));
+    });
+  });
   document.getElementById("monitorHariSelect")?.addEventListener("change",e=>{const value=e.target.value;filterHariBacaAktif=value!=="ALL";indexHariBaca=Math.max(0,daftarHariBaca.indexOf(value));v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitoringApplyBtn")?.addEventListener("click",()=>{v131RenderMonitoring();v14RenderMonitoringMarkers();});
   document.getElementById("monitorAuditExportBtn")?.addEventListener("click",v14DownloadMonitoringAudit);
@@ -5017,6 +5021,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     setTimeout(()=>map?.invalidateSize?.({animate:false}),180);
   });
   document.getElementById("realizationRefreshBtn")?.addEventListener("click", showRealizationOnMap);
+  document.getElementById("playbackPhotoCloseBtn")?.addEventListener("click",()=>{document.getElementById("playbackPhotoBox")?.classList.remove("is-visible");});
   document.getElementById("routeRecordFloatBtn")?.addEventListener("click", () => {
     if(v13ActiveRoute) stopRouteRecording(); else startRouteRecording();
   });
