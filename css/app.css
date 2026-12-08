@@ -2166,3 +2166,14 @@ body.oyon-realization-active #playbackPhotoBox .photo-caption{
   border-radius:50% !important;background:#14253b !important;color:#fff !important;
   font-size:19px !important;line-height:22px !important;
 }
+
+/* V14.0.31 — Realisasi & Rute integrated into Monitoring controls. */
+.monitoring-route-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;padding:9px;border-radius:12px;background:#102a43;color:#fff;}
+.monitoring-route-controls button{min-height:40px;border:0;border-radius:9px;padding:8px 12px;background:#0d9488;color:#fff;font-weight:800;font-size:13px;}
+.monitoring-route-controls button.is-recording{background:#b91c1c;animation:oyonRecordPulse 1.6s infinite;}
+.monitoring-route-controls label{font-size:12px;font-weight:700;white-space:nowrap;}
+.monitoring-route-controls select{min-height:40px;min-width:105px;padding:7px 9px;border-radius:9px;border:1px solid #64748b;background:#fff;color:#172033;font-weight:700;}
+.monitoring-route-controls #monitoringMakeVideoBtn{background:#2563eb;}
+body.oyon-monitoring-active #playbackPhotoBox,body.oyon-monitoring-active #realizationQuickBar{display:none!important;}
+@keyframes oyonRecordPulse{50%{filter:brightness(.82);}}
+@media(max-width:600px){.monitoring-route-controls{gap:6px;padding:7px;}.monitoring-route-controls button{flex:1;min-width:105px;padding:8px 7px;font-size:12px;}.monitoring-route-controls label{margin-left:2px;}.monitoring-route-controls select{flex:1;min-width:110px;}}
