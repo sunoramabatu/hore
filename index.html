@@ -229,9 +229,7 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
 </div>
 
 <div id="realizationQuickBar" aria-label="Kontrol animasi realisasi" style="display:none">
-  <div class="realization-play-row">
-    <button id="quickRoutePlayBtn" type="button" aria-label="Putar perjalanan">▶ Putar</button>
-    <button id="quickRouteResetBtn" type="button" aria-label="Ulangi perjalanan">↺ Ulang</button>
+  <div class="realization-play-row realization-video-only">
     <button id="quickVideoDownloadBtn" type="button">⬇ Buat Video</button>
   </div>
   <div class="realization-speed-row" style="gap:8px;flex-wrap:wrap">
@@ -244,8 +242,6 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
       <option value="60">1 menit</option><option value="120">2 menit</option><option value="300">5 menit</option>
     </select>
   </div>
-  <input id="quickRouteProgress" type="range" min="0" max="0" value="0" disabled aria-label="Posisi perjalanan" />
-  <small id="routePlaybackStatus" class="quick-route-status">Pilih tanggal untuk melihat perjalanan.</small>
 </div>
 <div id="map"></div>
 <button id="routeRecordFloatBtn" type="button" aria-pressed="false">▶ Mulai Rekam Rute</button>
