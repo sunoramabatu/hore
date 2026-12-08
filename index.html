@@ -49,6 +49,15 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
       </details>
     </div>
     <div id="fileNameLabel" style="font-size:12px;color:#555;"></div>
+    <div id="oyonUploadProgress" class="oyon-upload-progress" hidden aria-hidden="true" role="status" aria-live="polite">
+      <div class="oyon-upload-progress-card">
+        <div class="oyon-upload-logo" aria-hidden="true">📍</div>
+        <strong id="oyonUploadProgressTitle">Menyiapkan Excel</strong>
+        <span id="oyonUploadProgressDetail">Mohon tunggu, jangan tutup halaman.</span>
+        <div class="oyon-upload-progress-track"><div id="oyonUploadProgressBar" class="oyon-upload-progress-fill"></div></div>
+        <b id="oyonUploadProgressValue">0%</b>
+      </div>
+    </div>
     <div id="statusText"></div>
     <div id="welcomeMessage" class="welcome-message" style="display:none;"></div>
 
@@ -321,7 +330,7 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
 
 <!-- ZXing multi-format barcode reader; BarcodeDetector tetap tersedia sebagai fallback -->
 <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js"></script>
-<script src="./js/app.js?v=14.0.36"></script>
+<script src="./js/app.js?v=14.0.37"></script>
 <script src="./js/mas-oyon.js?v=14.0.27"></script>
 <script src="./js/oyonid-video-engine-v2.js?v=14.0.21"></script>
 </body>
