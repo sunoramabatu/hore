@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.30-REALIZATION-MONITORING-UI-FIX";
+window.OYONID_BUILD = "V14.0.31-MONITORING-REALIZATION-MERGE";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -3834,6 +3834,8 @@ function v13SetRecordingUI(active){
     float.setAttribute("aria-pressed",active?"true":"false");
   }
   if(st)st.textContent=active?`🔴 Merekam rute • ${v13ActiveRoute?.points?.length||0} titik GPS`:"Rute tidak sedang direkam";
+  const monitor=document.getElementById("monitoringRecordBtn");
+  if(monitor){monitor.textContent=active?"■ Akhiri Rekam":"▶ Rekam GPS";monitor.classList.toggle("is-recording",!!active);monitor.setAttribute("aria-pressed",active?"true":"false");}
   if(active)v142GpsStatus("recording",`Merekam rute • ${v13ActiveRoute?.points?.length||0} titik GPS`,
     `Mulai ${v13ActiveRoute?.startedAt?new Date(v13ActiveRoute.startedAt).toLocaleTimeString("id-ID"):""}`);
   else if(!document.getElementById("v142GpsStatus")?.dataset.state?.includes("interrupted"))v142GpsStatus("stopped","GPS tidak sedang merekam.","Tekan Mulai Rekam Rute sebelum memulai perjalanan.");
@@ -4174,22 +4176,12 @@ function switchMonitoringToRealization(){
 }
 
 function openRealizationPanel(){
-  v14SetPage("realization");
-  document.body.classList.add("oyon-realization-active");
-  const uiBar=document.getElementById("uiBar");
-  if(uiBar){uiBar.classList.add("minimized");const toggle=document.getElementById("toggleBtn");if(toggle)toggle.textContent="＋";}
-  const p=document.getElementById("realizationPanel");if(p)p.style.display="block";
-  const quick = document.getElementById("realizationQuickBar"); if (quick) quick.style.display = "flex";
-  const bottomNav = document.getElementById("oyonBottomNav"); if (bottomNav) bottomNav.style.display = "none";
   const d=document.getElementById("realizationDate");
   const availableDays=v131AllCompletedRecords().map(x=>x.dayKey).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
-  if(d && (!d.value || !availableDays.includes(d.value))) d.value=availableDays[availableDays.length-1]||localDateTimeParts().dayKey;
-  v14SetRealizationRange(d?.value||localDateTimeParts().dayKey,d?.value||localDateTimeParts().dayKey);
-  v13CalendarMonth=(d?.value||localDateTimeParts().dayKey).slice(0,7);
-  updateRealizationSummary();
-  v131InitMonitoringRange();
-  resetRoutePlayback();
-  showRealizationOnMap();
+  const selected=d?.value&&availableDays.includes(d.value)?d.value:(availableDays[availableDays.length-1]||localDateTimeParts().dayKey);
+  v14SetRealizationRange(selected,selected);
+  v13CalendarMonth=selected.slice(0,7);
+  openMonitoringPage();
 }
 function closeRealizationPanel(){
   v14SetPage("tagging");
@@ -4741,7 +4733,7 @@ function oyonFormatClock(ms) {
   return [h,m,sec].map(v=>String(v).padStart(2,"0")).join(":");
 }
 function oyonVideoDurationMs(){
-  const seconds=Math.max(15,Math.min(300,Number(document.getElementById("quickVideoDuration")?.value||30)));
+  const seconds=Math.max(15,Math.min(300,Number(document.getElementById("monitoringVideoDuration")?.value||document.getElementById("quickVideoDuration")?.value||30)));
   return seconds*1000;
 }
 async function downloadRouteVideo() {
@@ -4988,7 +4980,9 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("realizationOpenBtn")?.addEventListener("click", openRealizationPanel);
   document.getElementById("monitoringOpenBtn")?.addEventListener("click", openMonitoringPage);
   document.getElementById("monitoringBackBtn")?.addEventListener("click", closeMonitoringPage);
-  document.getElementById("monitoringToRealizationBtn")?.addEventListener("click", switchMonitoringToRealization);
+  document.getElementById("monitoringRecordBtn")?.addEventListener("click",()=>{if(v13ActiveRoute)stopRouteRecording();else startRouteRecording();});
+  document.getElementById("monitoringVideoDuration")?.addEventListener("change",e=>{const legacy=document.getElementById("quickVideoDuration");if(legacy)legacy.value=e.target.value;});
+  document.getElementById("monitoringMakeVideoBtn")?.addEventListener("click",downloadRouteVideo);
   document.getElementById("monitoringFullMapBtn")?.addEventListener("click",toggleFullMap);
   document.getElementById("monitoringRestoreBtn")?.addEventListener("click",toggleFullMap);
   document.getElementById("monitorDistanceFilter")?.addEventListener("change",()=>{const hint=document.getElementById("monitorDistanceApplyBtn");if(hint){hint.textContent="Tampilkan *";hint.setAttribute("aria-label","Terapkan filter jarak yang dipilih");}});
