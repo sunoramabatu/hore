@@ -4170,6 +4170,11 @@ function closeMonitoringPage(){
   v14SetPage("tagging");
   if(typeof applyHariBacaFilter==="function" && markers?.length)applyHariBacaFilter();
 }
+function switchMonitoringToRealization(){
+  // Clear Monitoring-only layers/state before entering the other workspace mode.
+  closeMonitoringPage();
+  openRealizationPanel();
+}
 
 function openRealizationPanel(){
   v14SetPage("realization");
@@ -4986,6 +4991,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("realizationOpenBtn")?.addEventListener("click", openRealizationPanel);
   document.getElementById("monitoringOpenBtn")?.addEventListener("click", openMonitoringPage);
   document.getElementById("monitoringBackBtn")?.addEventListener("click", closeMonitoringPage);
+  document.getElementById("monitoringToRealizationBtn")?.addEventListener("click", switchMonitoringToRealization);
   document.getElementById("monitoringFullMapBtn")?.addEventListener("click",toggleFullMap);
   document.getElementById("monitoringRestoreBtn")?.addEventListener("click",toggleFullMap);
   document.getElementById("monitorDistanceFilter")?.addEventListener("change",()=>{const hint=document.getElementById("monitorDistanceApplyBtn");if(hint){hint.textContent="Tampilkan *";hint.setAttribute("aria-label","Terapkan filter jarak yang dipilih");}});
