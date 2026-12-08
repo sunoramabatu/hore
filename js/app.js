@@ -4155,6 +4155,9 @@ function v14ApplyMonitoringDistanceFilter(){
 function openMonitoringPage(){
   if(!v14MonitoringPreviousState)v14MonitoringPreviousState={filterHariBacaAktif,indexHariBaca,showOrderNumbers};
   v14SetPage("monitoring");
+  const startDate=document.getElementById("monitoringStartDate")?.value,endDate=document.getElementById("monitoringEndDate")?.value;
+  if(startDate&&endDate)v14SetRealizationRange(startDate,endDate);
+  v13SetRecordingUI(!!v13ActiveRoute);
   const distanceSelect=document.getElementById("monitorDistanceFilter");if(distanceSelect)distanceSelect.value=v14AppliedDistanceFilter;
   const distanceButton=document.getElementById("monitorDistanceApplyBtn");if(distanceButton)distanceButton.textContent="Tampilkan";
   const order=document.getElementById("monitorShowOrder");if(order)order.checked=showOrderNumbers;
@@ -5001,8 +5004,8 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("monitorHariSelect")?.addEventListener("change",e=>{const value=e.target.value;filterHariBacaAktif=value!=="ALL";indexHariBaca=Math.max(0,daftarHariBaca.indexOf(value));v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitoringApplyBtn")?.addEventListener("click",()=>{v131RenderMonitoring();v14RenderMonitoringMarkers();});
   document.getElementById("monitorAuditExportBtn")?.addEventListener("click",v14DownloadMonitoringAudit);
-  document.getElementById("monitoringStartDate")?.addEventListener("change",()=>{v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
-  document.getElementById("monitoringEndDate")?.addEventListener("change",()=>{v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
+  document.getElementById("monitoringStartDate")?.addEventListener("change",()=>{const a=document.getElementById("monitoringStartDate")?.value,b=document.getElementById("monitoringEndDate")?.value;if(a&&b)v14SetRealizationRange(a,b);v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
+  document.getElementById("monitoringEndDate")?.addEventListener("change",()=>{const a=document.getElementById("monitoringStartDate")?.value,b=document.getElementById("monitoringEndDate")?.value;if(a&&b)v14SetRealizationRange(a,b);v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitorSearchBtn")?.addEventListener("click",v14MonitoringSearch);
   document.getElementById("monitorSearchInput")?.addEventListener("keydown",e=>{if(e.key==="Enter")v14MonitoringSearch();});
   document.getElementById("realizationToMonitoringBtn")?.addEventListener("click", openMonitoringPage);
