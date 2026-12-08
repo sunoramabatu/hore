@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.28-WORKSPACE-MONITORING-FIX";
+window.OYONID_BUILD = "V14.0.29-VIDEO-CONTROLS-SIMPLIFIED";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -5029,12 +5029,6 @@ document.addEventListener("DOMContentLoaded",()=>{
     if (v13PlaybackFrame) { pauseRouteHistory(); v13PlaybackSetTimer(); }
   });
   document.getElementById("quickRealizationCloseBtn")?.addEventListener("click", closeRealizationPanel);
-  document.getElementById("quickRoutePlayBtn")?.addEventListener("click", () => {
-    if(v13PlaybackFrame || v13PlaybackTimer) pauseRouteHistory();
-    else playRouteHistory();
-  });
-  document.getElementById("quickRouteResetBtn")?.addEventListener("click", resetRoutePlayback);
-  document.getElementById("quickRouteProgress")?.addEventListener("input", event => seekRoutePlayback(event.target.value));
   document.getElementById("quickRouteSpeed")?.addEventListener("change", event => {
     const panelSpeed = document.getElementById("routePlaybackSpeed");
     if (panelSpeed) panelSpeed.value = event.target.value;
