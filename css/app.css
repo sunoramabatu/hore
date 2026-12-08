@@ -2177,3 +2177,12 @@ body.oyon-realization-active #playbackPhotoBox .photo-caption{
 body.oyon-monitoring-active #playbackPhotoBox,body.oyon-monitoring-active #realizationQuickBar{display:none!important;}
 @keyframes oyonRecordPulse{50%{filter:brightness(.82);}}
 @media(max-width:600px){.monitoring-route-controls{gap:6px;padding:7px;}.monitoring-route-controls button{flex:1;min-width:105px;padding:8px 7px;font-size:12px;}.monitoring-route-controls label{margin-left:2px;}.monitoring-route-controls select{flex:1;min-width:110px;}}
+
+/* V14.0.33 — reuse the proven Realisasi calendar inside unified Monitoring. */
+.monitoring-calendar-wrap{margin:8px 0 10px;padding:10px;border:1px solid #cbd5e1;border-radius:14px;background:#fff;color:#172033;}
+.monitoring-calendar-title{display:flex;flex-direction:column;gap:3px;margin-bottom:8px;}
+.monitoring-calendar-title strong{font-size:14px;color:#173653;}
+.monitoring-calendar-title small{font-size:11px;line-height:1.35;color:#64748b;}
+.monitoring-calendar{margin:0 auto;max-width:440px;}
+.monitoring-calendar-range{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;font-weight:700;color:#173653;}
+.monitoring-calendar-range button{border:0;border-radius:8px;padding:7px 10px;background:#e2e8f0;color:#334155;font-weight:700;}
