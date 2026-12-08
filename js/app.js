@@ -530,6 +530,8 @@ function oyonSetUploadProgress(title, detail, percent) {
   if (!overlay) return;
   overlay.hidden = false;
   overlay.setAttribute("aria-hidden", "false");
+  const uploadButton = document.getElementById("uploadExcelBtn");
+  if (uploadButton) uploadButton.disabled = true;
   const titleNode = document.getElementById("oyonUploadProgressTitle");
   const detailNode = document.getElementById("oyonUploadProgressDetail");
   const bar = document.getElementById("oyonUploadProgressBar");
@@ -545,6 +547,8 @@ function oyonHideUploadProgress(delay = 0) {
     if (!overlay) return;
     overlay.hidden = true;
     overlay.setAttribute("aria-hidden", "true");
+    const uploadButton = document.getElementById("uploadExcelBtn");
+    if (uploadButton) uploadButton.disabled = false;
   }, Math.max(0, delay));
 }
 
@@ -1447,6 +1451,7 @@ upload.onchange = e => {
       if (!proceed) {
         showToast("Upload dibatalkan. Data sebelumnya tetap digunakan.");
         upload.value = "";
+        oyonHideUploadProgress(0);
         return;
       }
     }
