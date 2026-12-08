@@ -180,13 +180,19 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
 <div id="monitoringPage" class="oyon-page-panel" style="display:none" aria-label="Halaman Monitoring">
   <div class="oyon-page-head">
     <strong>📍 OYONID RUANG KERJA</strong>
-    <div class="monitoring-head-actions"><button id="monitoringToRealizationBtn" type="button">🧭 Realisasi &amp; Rute</button><button id="monitoringMinBtn" type="button" aria-expanded="true" title="Minimize menu">−</button><button id="monitoringFullMapBtn" type="button">🗺️ Peta Penuh</button><button id="monitoringBackBtn" type="button">← Kembali ke Tagging</button></div>
+    <div class="monitoring-head-actions"><button id="monitoringMinBtn" type="button" aria-expanded="true" title="Minimize menu">−</button><button id="monitoringFullMapBtn" type="button">🗺️ Peta Penuh</button><button id="monitoringBackBtn" type="button">← Kembali ke Tagging</button></div>
   </div>
   <div class="oyon-page-body">
     <div class="oyon-monitoring-search" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
       <input id="monitorSearchInput" type="search" inputmode="numeric" placeholder="Cari IDPEL / nomor meter (4 digit terakhir)" aria-label="Cari pelanggan Monitoring" style="flex:1;min-width:180px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;">
       <button id="monitorSearchBtn" type="button" class="ui-btn small-btn">Cari</button>
       <div id="monitorSearchResults" style="flex-basis:100%;"></div>
+    </div>
+    <div class="monitoring-route-controls" aria-label="Kontrol rekam dan video">
+      <button id="monitoringRecordBtn" type="button" aria-pressed="false">▶ Rekam GPS</button>
+      <label for="monitoringVideoDuration">Durasi</label>
+      <select id="monitoringVideoDuration" aria-label="Durasi video"><option value="15">15 detik</option><option value="30" selected>30 detik</option><option value="45">45 detik</option><option value="60">1 menit</option><option value="120">2 menit</option><option value="300">5 menit</option></select>
+      <button id="monitoringMakeVideoBtn" type="button">🎬 Buat Video</button>
     </div>
     <div class="oyon-monitoring-map-controls">
       <label><input type="checkbox" id="monitorShowDIJ" checked> Marker DIJ</label>
