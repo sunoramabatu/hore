@@ -3982,19 +3982,43 @@ async function v14ShowMonitoringCompare(item){
   if(right)right.innerHTML=`<h3>🟢 Lokasi Realisasi</h3><b>${name.replace(/[<>]/g,"")}</b><div>IDPEL: ${id.replace(/[<>]/g,"")}</div><div>Koordinat: ${hasReal?realLat+", "+realLon:"Belum tersedia"}</div><div>Tanggal: ${item.dayKey||"-"}</div><strong>Selisih: ${dist}</strong>`;
   const title=document.getElementById("detailCardTitle");if(title)title.textContent="📍 Perbandingan DIJ & Realisasi";
   const panel=document.getElementById("detailPanel");
+  // Initialize shared card controls before opening it; Monitoring previously
+  // added the minimized class without ensuring the + button had a listener.
+  oyonInitDetailCardControls();
   if(panel){
-    panel.classList.add("open","monitoring-compare-card","is-minimized");
+    panel.classList.add("open","monitoring-compare-card");
+    panel.classList.remove("is-minimized","is-maximized");
     panel.style.removeProperty("top");panel.style.removeProperty("left");panel.style.removeProperty("right");panel.style.removeProperty("width");
-    const minBtn=document.getElementById("detailCardMinBtn");if(minBtn)minBtn.textContent="＋";
+    const minBtn=document.getElementById("detailCardMinBtn");if(minBtn)minBtn.textContent="−";
     const maxBtn=document.getElementById("detailCardMaxBtn");if(maxBtn)maxBtn.style.display="none";
   }
   hasSelectedCustomer=true;window.currentDetailRow=row;
   const toggle=document.querySelector("#detailPanel .detail-compare-toggle");if(toggle)toggle.style.display="none";
-  panel?.classList.add("monitoring-compare-card");
   const photoBox=document.getElementById("detailCustomerPhoto"),img=document.getElementById("detailCustomerPhotoImage"),cap=document.getElementById("detailCustomerPhotoCaption");
-  if(photoBox&&img){photoBox.hidden=true;if(oyonDetailPhotoUrl){URL.revokeObjectURL(oyonDetailPhotoUrl);oyonDetailPhotoUrl=null;}
-    try{const identity=oyonCustomerPhotoIdentity(row);let blob=await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"house"));let label="Foto rumah";if(!blob){blob=await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"meter"));label="Foto meter";}if(blob){oyonDetailPhotoUrl=URL.createObjectURL(blob);img.src=oyonDetailPhotoUrl;cap.textContent=label;photoBox.hidden=false;}else{cap.textContent="Foto pelanggan belum tersedia";photoBox.hidden=false;}}
-    catch(e){cap.textContent="Foto gagal dibaca";photoBox.hidden=false;}
+  if(photoBox&&img){
+    photoBox.hidden=true;
+    if(oyonDetailPhotoUrl){URL.revokeObjectURL(oyonDetailPhotoUrl);oyonDetailPhotoUrl=null;}
+    try{
+      const identity=oyonCustomerPhotoIdentity(row);
+      let blob=identity&&identity!=="|"?await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"house")):null;
+      let label="Foto rumah";
+      if(!blob&&identity&&identity!=="|"){blob=await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"meter"));label="Foto meter";}
+      if(blob){
+        oyonDetailPhotoUrl=URL.createObjectURL(blob);img.src=oyonDetailPhotoUrl;cap.textContent=label;photoBox.hidden=false;
+      }else{
+        // Excel Update may carry a data-URL thumbnail even when the original Blob
+        // database has not yet been restored on this device.
+        const photoHeaders=[["FOTO RUMAH DATA","Foto rumah"],["FOTO METER DATA","Foto meter"]];
+        let dataUrl="";
+        for(const [header,caption] of photoHeaders){
+          const key=Object.keys(row||{}).find(k=>normalizeHeader(k)===normalizeHeader(header));
+          const candidate=key?String(row[key]||"").trim():"";
+          if(/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(candidate)){dataUrl=candidate;label=caption;break;}
+        }
+        if(dataUrl){img.src=dataUrl;cap.textContent=label+" (thumbnail Excel)";photoBox.hidden=false;}
+        else{cap.textContent="Foto pelanggan belum tersedia pada data ini";photoBox.hidden=false;}
+      }
+    }catch(e){cap.textContent="Foto gagal dibaca";photoBox.hidden=false;}
   }
   if(points.length===2){map.fitBounds(L.latLngBounds(points),{padding:[90,90],maxZoom:19});}
   else if(points.length===1){map.flyTo(points[0],19,{duration:.6});}
