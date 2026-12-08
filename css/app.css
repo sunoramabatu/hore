@@ -2135,3 +2135,16 @@ body.oyon-realization-active #playbackPhotoBox .playback-photo-data{font-size:10
   .mas-oyon-head{padding:9px 10px !important}
   .mas-oyon-head strong{font-size:15px !important}
 }
+
+/* V14.0.37 — compact, high-contrast upload progress overlay */
+.oyon-upload-progress[hidden]{display:none!important}
+.oyon-upload-progress{position:fixed;inset:0;z-index:100500;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(3,12,27,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.oyon-upload-progress-card{width:min(92vw,390px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 22px;border:1px solid rgba(107,183,255,.55);border-radius:24px;background:linear-gradient(145deg,#102b49,#07172b);color:#f7fbff;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.oyon-upload-logo{width:66px;height:66px;display:grid;place-items:center;border-radius:50%;font-size:34px;background:rgba(35,119,226,.18);border:2px solid rgba(89,171,255,.65);animation:oyonUploadPulse 1.35s ease-in-out infinite}
+.oyon-upload-progress-card strong{font-size:20px;line-height:1.25}
+.oyon-upload-progress-card span{font-size:13px;line-height:1.45;color:#c8d9eb;overflow-wrap:anywhere}
+.oyon-upload-progress-track{width:100%;height:10px;border-radius:20px;background:#263e59;overflow:hidden;margin-top:5px}
+.oyon-upload-progress-fill{height:100%;width:2%;border-radius:20px;background:linear-gradient(90deg,#1687ed,#59d5ff);transition:width .25s ease}
+.oyon-upload-progress-card b{font-size:14px;color:#8bd9ff;font-variant-numeric:tabular-nums}
+@keyframes oyonUploadPulse{0%,100%{transform:scale(.96);box-shadow:0 0 0 0 rgba(58,160,255,.24)}50%{transform:scale(1.05);box-shadow:0 0 0 12px rgba(58,160,255,0)}}
+@media(prefers-reduced-motion:reduce){.oyon-upload-logo{animation:none}.oyon-upload-progress-fill{transition:none}}
