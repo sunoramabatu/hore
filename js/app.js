@@ -1558,15 +1558,54 @@ hariBacaList = [...new Set(
 ====================== */
 
 /* V14.0.24 — full local data backup/restore (safe, explicit user action). */
+async function oyonReadPhotoDatabase() {
+  const db = await v13OpenPhotoDB();
+  try {
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction("photos","readonly"), store=tx.objectStore("photos");
+      const keysReq=store.getAllKeys(), valuesReq=store.getAll();
+      tx.oncomplete=()=>resolve((keysReq.result||[]).map((key,i)=>({key,value:valuesReq.result?.[i]})).filter(x=>x.value instanceof Blob));
+      tx.onerror=()=>reject(tx.error||new Error("Gagal membaca foto"));
+    });
+  } finally { db.close(); }
+}
+async function oyonWritePhotoDatabase(records, clearFirst=false) {
+  const db = await v13OpenPhotoDB();
+  try {
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("photos","readwrite"), store=tx.objectStore("photos");
+      if(clearFirst) store.clear();
+      (Array.isArray(records)?records:[]).forEach(item=>{
+        if(item && typeof item.key==="string" && item.value instanceof Blob) store.put(item.value,item.key);
+      });
+      tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error||new Error("Gagal memulihkan foto")); tx.onabort=()=>reject(tx.error||new Error("Pemulihan foto dibatalkan"));
+    });
+  } finally { db.close(); }
+}
+function oyonReadPhotoMetadataSnapshot() {
+  const keys=[OYON_PHOTO_META_KEY,OYON_CUSTOMER_PHOTO_META_KEY];
+  return Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)]));
+}
+function oyonRestorePhotoMetadataSnapshot(snapshot) {
+  if(!snapshot || typeof snapshot!=="object") return;
+  [OYON_PHOTO_META_KEY,OYON_CUSTOMER_PHOTO_META_KEY].forEach(key=>{
+    if(typeof snapshot[key]==="string") localStorage.setItem(key,snapshot[key]);
+    else localStorage.removeItem(key);
+  });
+}
 async function oyonFullBackupExport() {
   const db = await oyonOpenLocalDb();
   const rows = await new Promise((resolve,reject)=>{
     const tx=db.transaction("kv","readonly"), req=tx.objectStore("kv").getAll();
     req.onsuccess=()=>resolve(req.result||[]); req.onerror=()=>reject(req.error);
   });
+  const photoRecords=await oyonReadPhotoDatabase();
   const payload={
-    format:"OYONID_FULL_BACKUP", schema:1, createdAt:new Date().toISOString(),
-    appVersion:"14.0.24", indexedDB:{database:OYON_LOCAL_DB_NAME,store:"kv",records:rows},
+    format:"OYONID_FULL_BACKUP", schema:2, createdAt:new Date().toISOString(),
+    appVersion:window.OYONID_BUILD||"unknown",
+    indexedDB:{database:OYON_LOCAL_DB_NAME,store:"kv",records:rows},
+    photos:{database:OYON_PHOTO_DB,store:"photos",records:photoRecords},
+    photoMetadata:oyonReadPhotoMetadataSnapshot(),
     localState:{
       workingRows:Array.isArray(workingRows)?workingRows:[],
       sourceRows:Array.isArray(originalRows)?originalRows:[],
@@ -1582,12 +1621,12 @@ async function oyonFullBackupExport() {
   const url=URL.createObjectURL(blob), a=document.createElement("a");
   a.href=url; a.download=`OYONID_FULL_BACKUP_${new Date().toISOString().replace(/[:.]/g,"-")}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),3000);
-  showToast("Backup data aplikasi berhasil dibuat.");
+  showToast(`Backup lengkap berhasil dibuat: ${rows.length} data lokal + ${photoRecords.length} foto.`);
 }
 async function oyonFullBackupRestore(file) {
   if(!file) return;
   const text=await file.text(), data=JSON.parse(text);
-  if(data?.format!=="OYONID_FULL_BACKUP" || data?.schema!==1 || !Array.isArray(data?.indexedDB?.records))
+  if(data?.format!=="OYONID_FULL_BACKUP" || ![1,2].includes(data?.schema) || !Array.isArray(data?.indexedDB?.records))
     throw new Error("Format backup tidak dikenali atau tidak lengkap.");
   const state=data.localState||{};
   if(!confirm(`Pulihkan backup tanggal ${data.createdAt||"tidak diketahui"}? Data lokal saat ini akan diganti. Pastikan Anda sudah menyimpan backup kondisi sekarang.`)) return;
@@ -1599,13 +1638,19 @@ async function oyonFullBackupRestore(file) {
       req.onsuccess=()=>{resolve(req.result||[]);db.close();};req.onerror=()=>{reject(req.error);db.close();};};
     dbReq.onerror=()=>reject(dbReq.error);
   });
-  await oyonLocalPut("preRestoreBackup",{createdAt:new Date().toISOString(),records:current});
+  const currentPhotos=await oyonReadPhotoDatabase();
+  const currentPhotoMetadata=oyonReadPhotoMetadataSnapshot();
+  const preRestore={createdAt:new Date().toISOString(),records:current,photos:currentPhotos,photoMetadata:currentPhotoMetadata};
   const db=await oyonOpenLocalDb();
   await new Promise((resolve,reject)=>{
     const tx=db.transaction("kv","readwrite"),store=tx.objectStore("kv");
-    store.clear(); data.indexedDB.records.forEach(r=>{if(r&&typeof r.key==="string")store.put(r);});
+    store.clear();
+    data.indexedDB.records.forEach(r=>{if(r&&typeof r.key==="string"&&r.key!=="preRestoreBackup")store.put(r);});
+    store.put({key:"preRestoreBackup",value:preRestore,updatedAt:new Date().toISOString()});
     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });
+  if(data?.photos && Array.isArray(data.photos.records)) await oyonWritePhotoDatabase(data.photos.records,true);
+  if(data?.photoMetadata) oyonRestorePhotoMetadataSnapshot(data.photoMetadata);
   workingRows=Array.isArray(state.workingRows)?state.workingRows:[];
   originalRows=Array.isArray(state.sourceRows)?state.sourceRows:[];
   completedRecords=Array.isArray(state.completedRecords)?state.completedRecords:[];
@@ -1625,11 +1670,19 @@ async function oyonFullBackupRestore(file) {
 }
 async function oyonStorageAudit() {
   let estimate={usage:0,quota:0};
-  try{if(navigator.storage?.estimate)estimate=await navigator.storage.estimate();}
-  catch(e){}
+  try{if(navigator.storage?.estimate)estimate=await navigator.storage.estimate();}catch(e){}
   const usage=Number(estimate.usage||0),quota=Number(estimate.quota||0);
-  const mb=n=>`${(n/1048576).toFixed(1)} MB`;
-  const msg=`Penyimpanan browser terpakai: ${mb(usage)}${quota?` dari ${mb(quota)} (${Math.round(usage/quota*100)}%)`:""}.\nIndexedDB utama: ${OYON_LOCAL_DB_NAME}.\nCatatan: angka browser mencakup seluruh data situs, bukan OYONID saja.`;
+  const photoMeta=v13PhotoMetadata(),customerMeta=oyonCustomerPhotoMeta();
+  let photoCount=0,photoBytes=0;
+  try {
+    const photos=await oyonReadPhotoDatabase();
+    photoCount=photos.length;
+    photoBytes=photos.reduce((sum,item)=>sum+Number(item.value?.size||0),0);
+  } catch(e){console.warn("[OYONID] Audit database foto gagal",e);}
+  const mb=n=>`${(n/1048576).toFixed(2)} MB`;
+  const customerPhotoCount=Object.keys(customerMeta||{}).length;
+  const metaBytes=[OYON_PHOTO_META_KEY,OYON_CUSTOMER_PHOTO_META_KEY].reduce((sum,key)=>sum+new Blob([localStorage.getItem(key)||""]).size,0);
+  const msg=`PENYIMPANAN OYONID\\nBrowser: ${mb(usage)}${quota?` / ${mb(quota)} (${Math.round(usage/quota*100)}%)`:""}\\n\\nFoto di IndexedDB: ${photoCount} file • ${mb(photoBytes)}\\nMetadata foto lokasi: ${photoMeta.length} catatan\\nMetadata foto pelanggan: ${customerPhotoCount} catatan\\nUkuran metadata foto localStorage: ${mb(metaBytes)}\\n\\nCatatan: penggunaan browser mencakup seluruh data situs, bukan OYONID saja.`;
   alert(msg);
 }
 
