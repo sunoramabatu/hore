@@ -4016,6 +4016,7 @@ function v14SetPage(page){
   setTimeout(()=>map?.invalidateSize?.({animate:false}),180);
 }
 let v14MonitoringActualLayer = null;
+let v14MonitoringDijLayer = null;
 let v14MonitoringPreviousState = null;
 // V14.0.12: one committed filter state drives map, metrics and result list.
 let v14AppliedDistanceFilter = "ALL";
