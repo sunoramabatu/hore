@@ -1850,11 +1850,10 @@ function renderVisibleMarkers() {
   const showDIJ = document.getElementById("chkDIJ")?.checked ?? true;
   const showDIL = document.getElementById("chkDIL")?.checked ?? true;
   const monitoringPageActive = document.body.classList.contains("oyon-monitoring-active");
-  const monitoringShowDIJ = !monitoringPageActive || v14MonitoringDijEligible(item);
 
   markers.forEach(item => {
     let visible = true;
-    if (item.type === "DIJ" && (monitoringPageActive ? !monitoringShowDIJ : !showDIJ)) visible = false;
+    if (item.type === "DIJ" && (monitoringPageActive ? !v14MonitoringDijEligible(item) : !showDIJ)) visible = false;
     if (item.type === "DIL" && !showDIL) visible = false;
     if (filterHariBacaAktif && getHariBaca(item.row) !== daftarHariBaca[indexHariBaca]) {
       visible = false;
