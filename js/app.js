@@ -1905,7 +1905,6 @@ function applyMarkerFilter() {
   const showDIL =
     document.getElementById("chkDIL")?.checked ?? true;
   const monitoringPageActive = document.body.classList.contains("oyon-monitoring-active");
-  const monitoringShowDIJ = !monitoringPageActive || v14MonitoringDijEligible(item);
 
   const hariAktif =
     filterHariBacaAktif
@@ -4222,6 +4221,9 @@ function v14RenderMonitoringMarkers(){
 }
 
 let v14MonitoringDijEligibilityCache={key:"",ids:new Set()};
+function v14MonitoringNormalizeId(value){
+  return String(value??"").replace(/\D/g,"");
+}
 function v14MonitoringDijEligibleIds(){
   const range=v14MonitoringDateRange(),filter=v14AppliedDistanceFilter;
   const day=filterHariBacaAktif?String(daftarHariBaca[indexHariBaca]||""):"ALL";
@@ -4230,11 +4232,12 @@ function v14MonitoringDijEligibleIds(){
   if(v14MonitoringDijEligibilityCache.key!==key){
     const ids=new Set();
     records.forEach(record=>{
-      if(record.dayKey<range.start||record.dayKey>range.end)return;
-      const item=v14CompareRecord(record);
+      const dayKey=String(record.dayKey||"");
+      if(dayKey<range.start||dayKey>range.end)return;
+      const item=v14CompareRecord(record),row=item.row||{};
       if(filter!=="ALL"&&v14DistanceBucket(item.distance)!==filter)return;
-      if(filterHariBacaAktif&&getHariBaca(item.row||{})!==day)return;
-      const id=String(getMappedValue(item.row||{},"IDPEL")||item.row?.IDPEL||"");
+      if(filterHariBacaAktif&&getHariBaca(row)!==day)return;
+      const id=v14MonitoringNormalizeId(getMappedValue(row,"IDPEL")??row.IDPEL??row.idpel);
       if(id)ids.add(id);
     });
     v14MonitoringDijEligibilityCache={key,ids};
@@ -4243,7 +4246,7 @@ function v14MonitoringDijEligibleIds(){
 }
 function v14MonitoringDijEligible(markerItem){
   if(document.getElementById("monitorShowDIJ")?.checked===false)return false;
-  const id=String(getMappedValue(markerItem?.row||{},"IDPEL")||markerItem?.row?.IDPEL||"");
+  const id=v14MonitoringNormalizeId(getMappedValue(markerItem?.row||{},"IDPEL")??markerItem?.row?.IDPEL??markerItem?.row?.idpel);
   return !!id&&v14MonitoringDijEligibleIds().has(id);
 }
 function v14SetMonitoringDijVisibility(){
@@ -4251,7 +4254,7 @@ function v14SetMonitoringDijVisibility(){
   const eligible=v14MonitoringDijEligibleIds();
   if(!Array.isArray(markers))return;
   markers.filter(m=>m.type==="DIJ"||m.type==="DIL").forEach(m=>{
-    const id=String(getMappedValue(m.row||{},"IDPEL")||getMappedValue(m.row||{},"IDPEL")||m.row?.IDPEL||"");
+    const id=v14MonitoringNormalizeId(getMappedValue(m.row||{},"IDPEL")??m.row?.IDPEL??m.row?.idpel);
     const allowed=m.type==="DIJ"&&visible&&eligible.has(id);
     if(allowed){if(!clusterGroup.hasLayer(m.marker))clusterGroup.addLayer(m.marker);}
     else if(clusterGroup.hasLayer(m.marker))clusterGroup.removeLayer(m.marker);
@@ -4284,7 +4287,7 @@ function openMonitoringPage(){
   v14SetPage("monitoring");
   const distanceSelect=document.getElementById("monitorDistanceFilter");if(distanceSelect)distanceSelect.value=v14AppliedDistanceFilter;
   const distanceButton=document.getElementById("monitorDistanceApplyBtn");if(distanceButton)distanceButton.textContent="Tampilkan";
-  const order=document.getElementById("monitorShowOrder");if(order)order.checked=showOrderNumbers;
+
   const day=document.getElementById("monitorHariSelect");if(day)day.value=filterHariBacaAktif?(daftarHariBaca[indexHariBaca]||"ALL"):"ALL";
   v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();
   if(typeof v131RenderMonitoring==="function")v131RenderMonitoring();
@@ -5163,7 +5166,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("monitorDistanceApplyBtn")?.addEventListener("click",v14ApplyMonitoringDistanceFilter);
   document.getElementById("monitorShowDIJ")?.addEventListener("change",v14SetMonitoringDijVisibility);
   document.getElementById("monitorShowActual")?.addEventListener("change",v14RenderMonitoringMarkers);
-  document.getElementById("monitorShowOrder")?.addEventListener("change",()=>{showOrderNumbers=!!document.getElementById("monitorShowOrder")?.checked;markers.filter(m=>m.type==="DIJ").forEach(m=>{const color=getColor(getHariBaca(m.row));const size=[35,35];m.marker.setIcon(L.divIcon({html:makeUrutanMarkerHTML(m.row,color),iconSize:size,iconAnchor:[17.5,17.5],className:"urutan-baca-marker"}));});});
+
   document.getElementById("monitorHariSelect")?.addEventListener("change",e=>{const value=e.target.value;filterHariBacaAktif=value!=="ALL";indexHariBaca=Math.max(0,daftarHariBaca.indexOf(value));v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitoringApplyBtn")?.addEventListener("click",()=>{v131RenderMonitoring();v14RenderMonitoringMarkers();});
   document.getElementById("monitorAuditExportBtn")?.addEventListener("click",v14DownloadMonitoringAudit);
