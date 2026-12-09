@@ -5083,6 +5083,16 @@ document.addEventListener("DOMContentLoaded",()=>{
     if (v13PlaybackFrame) { pauseRouteHistory(); v13PlaybackSetTimer(); }
   });
   document.getElementById("quickVideoDownloadBtn")?.addEventListener("click", downloadRouteVideo);
+
+  document.getElementById("videoRealizationToggleBtn")?.addEventListener("click",()=>{
+    const bar=document.getElementById("realizationQuickBar"),btn=document.getElementById("videoRealizationToggleBtn");
+    if(!bar||!btn)return;
+    const minimized=bar.classList.toggle("is-minimized");
+    btn.textContent=minimized?"+":"−";
+    btn.setAttribute("aria-expanded",String(!minimized));
+    btn.setAttribute("aria-label",minimized?"Maksimalkan Video Realisasi":"Minimalkan Video Realisasi");
+  });
+
   document.getElementById("playbackPhotoCloseBtn")?.addEventListener("click",()=>{document.getElementById("playbackPhotoBox")?.classList.remove("is-visible");});
   v132InitGpsRecoveryControls();
   const photoInput = document.getElementById("locationPhotoInput");
