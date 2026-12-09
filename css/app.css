@@ -2215,3 +2215,34 @@ body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(4
 
 /* V14.0.43 — ensure the video body really collapses on map tap */
 #realizationQuickBar.is-minimized .video-realization-body{display:none!important;}
+
+
+/* V14.0.45 — Monitoring calendar matches the Realisasi range calendar. */
+#monitoringPage .monitoring-calendar{
+  display:block!important;position:relative!important;max-height:none!important;overflow:visible!important;
+  padding:9px!important;border:1px solid #38536d!important;border-radius:14px!important;
+  background:linear-gradient(145deg,#10243b,#173451)!important;color:#eaf3ff!important;
+}
+#monitoringPage .monitoring-calendar .realization-calendar-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin-bottom:7px!important}
+#monitoringPage .monitoring-calendar .realization-calendar-head button{min-width:38px!important;min-height:34px!important;border:1px solid #496783!important;border-radius:9px!important;background:#294866!important;color:#fff!important;font-size:22px!important}
+#monitoringPage .monitoring-calendar .realization-calendar-head strong{color:#fff!important;font-size:14px!important}
+#monitoringPage .monitoring-calendar .realization-weekdays span{color:#b8cce0!important;font-size:11px!important;font-weight:800!important}
+#monitoringPage .monitoring-calendar .realization-calendar-day{min-height:39px!important;border:1px solid transparent!important;border-radius:10px!important;background:#1a3048!important;color:#9fb4ca!important}
+#monitoringPage .monitoring-calendar .realization-calendar-day.has-data{background:#145b50!important;border-color:#278b72!important;color:#fff!important}
+#monitoringPage .monitoring-calendar .realization-calendar-day.is-in-range{background:#244d7c!important;border-color:#3b82f6!important;color:#eaf3ff!important}
+#monitoringPage .monitoring-calendar .realization-calendar-day.is-selected{background:#2563eb!important;border-color:#60a5fa!important;color:#fff!important}
+#monitoringPage .monitoring-calendar .realization-calendar-day:disabled{opacity:.42}
+#monitoringPage .monitoring-calendar .realization-calendar-legend{color:#c4d4e5!important;font-size:10px!important}
+#monitoringPage .monitoring-calendar .realization-calendar-legend i{background:#22a06b!important}
+#monitoringPage .monitoring-calendar .realization-calendar-legend b{background:#2563eb!important}
+#monitoringApplyBtn.monitoring-apply-range{width:100%;min-height:38px;border:0;border-radius:9px;background:#087fbd;color:#fff;font-weight:800}
+#monitoringPage .monitoring-head-actions{margin-left:auto}
+#monitoringPage #monitoringMinBtn{order:3;flex:0 0 38px;min-width:38px!important;min-height:36px}
+#monitoringPage #monitoringFullMapBtn{order:1}
+#monitoringPage #monitoringBackBtn{order:2}
+@media(max-width:600px){
+ #monitoringPage .monitoring-calendar{padding:7px!important}
+ #monitoringPage .monitoring-calendar .realization-calendar-day{min-height:35px!important}
+ #monitoringPage .monitoring-head-actions{gap:5px!important}
+ #monitoringPage .oyon-page-head .monitoring-head-actions button{padding:7px 8px!important;font-size:10px!important}
+}
