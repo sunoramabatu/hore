@@ -2185,3 +2185,7 @@ body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(4
 #realizationQuickBar .video-realization-body select { flex:1;min-width:0;padding:10px 8px;border-radius:10px;background:#10243a;color:#fff;border:1px solid #58718c;font-weight:700; }
 #realizationQuickBar.is-minimized .video-realization-body { display:none; }
 @media(max-width:600px){#realizationQuickBar{padding:9px !important;}#realizationQuickBar .video-realization-body .realization-speed-row{flex-basis:44%;}}
+
+/* V14.0.42 — map tap reveals full map by collapsing floating panels */
+#monitoringPage.monitoring-collapsed{height:auto!important;max-height:54px!important;overflow:hidden!important;}
+#monitoringPage.monitoring-collapsed .oyon-page-body{display:none!important;}
