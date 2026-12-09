@@ -907,9 +907,12 @@ function v14MinimizeOverlaysAfterMapTap(){
 }
 map.on("click", (event) => {
   const target=event?.originalEvent?.target;
-  // A marker tap is for opening that customer's photo/data, not dismissing the card.
+  // Marker/control taps have their own actions. Only an empty-map tap dismisses overlays.
   if(target?.closest?.(".leaflet-interactive,.leaflet-marker-icon,.leaflet-popup,.leaflet-control"))return;
   v14MinimizeOverlaysAfterMapTap();
+  if(typeof closeDetail==="function")closeDetail();
+  const photo=document.getElementById("playbackPhotoBox");
+  if(photo)photo.classList.remove("is-visible");
 });
 
 map.on("moveend", renderVisibleMarkers);
@@ -3971,6 +3974,17 @@ function stopRouteRecording(){
   v142GpsStatus("stopped",`Rekaman selesai. ${count} titik GPS tersimpan.`,`Sesi berakhir ${new Date().toLocaleTimeString("id-ID")}.`);
   showToast(saved?`Rekaman rute disimpan: ${count} titik GPS.`:"Rekaman dihentikan; periksa penyimpanan lokal.");
 }
+function v14ClearVideoProgress(){
+  const progress=document.getElementById("v142VideoProgress");
+  if(!progress)return;
+  progress.hidden=true;
+  progress.removeAttribute("data-keep-error");
+  progress.dataset.keepError="";
+  const label=progress.querySelector("[data-label]");if(label)label.textContent="";
+  const detail=progress.querySelector("[data-detail]");if(detail)detail.textContent="";
+  const percent=progress.querySelector("[data-percent]");if(percent)percent.textContent="0%";
+  const bar=progress.querySelector("[data-bar]");if(bar)bar.style.width="0%";
+}
 function v14SetPage(page){
   const monitoring=document.getElementById("monitoringPage");
   const realization=document.getElementById("realizationPanel");
@@ -3978,6 +3992,16 @@ function v14SetPage(page){
   const uiBar=document.getElementById("uiBar");
   const isMonitoring=page==="monitoring";
   const isRealization=page==="realization";
+  // UI state belongs to its page: never carry customer cards or video errors
+  // across Tagging, Monitoring and Realisasi.
+  if(!isRealization)v14ClearVideoProgress();
+  if(typeof closeDetail==="function")closeDetail();
+  const photo=document.getElementById("playbackPhotoBox");
+  if(photo)photo.classList.remove("is-visible");
+  const photoImage=document.getElementById("playbackPhotoImage");
+  if(photoImage){photoImage.removeAttribute("src");photoImage.style.display="none";}
+  const photoData=document.getElementById("playbackPhotoData");
+  if(photoData){photoData.hidden=true;photoData.textContent="";}
   if(monitoring)monitoring.style.display=isMonitoring?"block":"none";
   if(realization)realization.style.display=isRealization?"block":"none";
   if(quick)quick.style.display=isRealization?"flex":"none";
@@ -3985,7 +4009,7 @@ function v14SetPage(page){
   document.body.classList.toggle("oyon-monitoring-active",isMonitoring);
   if(uiBar){uiBar.style.display=isMonitoring?"none":"block";uiBar.classList.toggle("minimized",isRealization);const toggle=document.getElementById("toggleBtn");if(toggle)toggle.textContent=isRealization?"＋":"−";}
   const floatBtn=document.getElementById("fullMapBtn");if(floatBtn)floatBtn.style.display=isMonitoring?"none":"";
-  if(!isMonitoring&&monitoring){monitoring.classList.remove("monitoring-full-map");document.body.classList.remove("oyon-monitoring-full-map");const restore=document.getElementById("monitoringRestoreBtn");if(restore)restore.style.display="none";}
+  if(!isMonitoring&&monitoring){monitoring.classList.remove("monitoring-full-map","monitoring-collapsed");document.body.classList.remove("oyon-monitoring-full-map");const restore=document.getElementById("monitoringRestoreBtn");if(restore)restore.style.display="none";const min=document.getElementById("monitoringMinBtn");if(min){min.textContent="−";min.setAttribute("aria-expanded","true");}}
   if(isMonitoring){pauseRouteHistory();v131InitMonitoringRange();}
   if(isRealization){v131InitMonitoringRange();updateRealizationSummary();}
   setTimeout(()=>map?.invalidateSize?.({animate:false}),180);
@@ -4244,10 +4268,17 @@ function openMonitoringPage(){
   if(typeof v131RenderMonitoring==="function")v131RenderMonitoring();
 }
 function closeMonitoringPage(){
-  if(v14MonitoringCompareLayer){map.removeLayer(v14MonitoringCompareLayer);v14MonitoringCompareLayer=null;}v14MonitoringCompareActive=false;
+  // Close the selected customer/compare card before leaving Monitoring.
+  if(typeof closeDetail==="function")closeDetail();
+  if(v14MonitoringCompareLayer){map.removeLayer(v14MonitoringCompareLayer);v14MonitoringCompareLayer=null;}
+  v14MonitoringCompareActive=false;
   if(v14MonitoringActualLayer){map.removeLayer(v14MonitoringActualLayer);v14MonitoringActualLayer=null;}
   if(v14MonitoringPreviousState){filterHariBacaAktif=v14MonitoringPreviousState.filterHariBacaAktif;indexHariBaca=v14MonitoringPreviousState.indexHariBaca;showOrderNumbers=v14MonitoringPreviousState.showOrderNumbers;v14MonitoringPreviousState=null;}
+  const photo=document.getElementById("playbackPhotoBox");if(photo)photo.classList.remove("is-visible");
+  const data=document.getElementById("playbackPhotoData");if(data){data.hidden=true;data.textContent="";}
   v14SetPage("tagging");
+  const page=document.getElementById("monitoringPage");if(page)page.classList.remove("monitoring-collapsed","monitoring-full-map");
+  document.body.classList.remove("oyon-monitoring-full-map","oyon-monitoring-active");
   if(typeof applyHariBacaFilter==="function" && markers?.length)applyHariBacaFilter();
 }
 
