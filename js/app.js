@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.38-REALIZATION-MOBILE-LAYOUT";
+window.OYONID_BUILD = "V14.0.40-MAP-REGRESSION-REPAIR";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
