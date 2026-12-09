@@ -2215,3 +2215,13 @@ body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(4
 
 /* V14.0.43 — ensure the video body really collapses on map tap */
 #realizationQuickBar.is-minimized .video-realization-body{display:none!important;}
+
+/* V14.0.44 — customer photo card follows Video Realisasi card state */
+body.oyon-realization-active:not(.oyon-video-minimized) #playbackPhotoBox{
+  bottom:calc(36vh + 22px + env(safe-area-inset-bottom,0px)) !important;
+  transition:bottom .22s ease;
+}
+body.oyon-realization-active.oyon-video-minimized #playbackPhotoBox{
+  bottom:calc(112px + env(safe-area-inset-bottom,0px)) !important;
+  transition:bottom .22s ease;
+}
