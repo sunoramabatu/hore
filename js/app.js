@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.49-MONITORING-CLEANUP-CALENDAR-TOP";
+window.OYONID_BUILD = "V14.0.50-PHOTO-QUALITY-PWA-INSTALL";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -1331,9 +1331,10 @@ async function oyonCompressCustomerPhoto(file) {
   const image = new Image(); const url = URL.createObjectURL(file);
   try {
     await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=url;});
-    // V14.0.10: jangan mengecilkan foto menjadi 220px/quality 0.38 karena detail rumah dan meter hilang.
-    // Simpan resolusi maksimal 1280px, kualitas adaptif; IndexedDB menyimpan Blob, bukan Base64 kecil.
-    for (const preset of [{side:1280,q:.84},{side:1100,q:.80},{side:900,q:.76}]) {
+    // V14.0.50: simpan foto master lebih tajam. Blob hanya satu salinan di IndexedDB;
+    // thumbnail kecil tetap dibuat terpisah hanya saat ekspor Excel.
+    // Batasi sisi terpanjang 1920px dan ukuran file sekitar 1.2MB agar HP tetap ringan.
+    for (const preset of [{side:1920,q:.90},{side:1600,q:.87},{side:1280,q:.84}]) {
       const scale=Math.min(1,preset.side/Math.max(image.width,image.height));
       const canvas=document.createElement("canvas");
       canvas.width=Math.max(1,Math.round(image.width*scale));
@@ -1342,7 +1343,7 @@ async function oyonCompressCustomerPhoto(file) {
       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
       ctx.drawImage(image,0,0,canvas.width,canvas.height);
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",preset.q));
-      if(blob && blob.size<=450000) return blob;
+      if(blob && blob.size<=1200000) return blob;
     }
     throw new Error("Foto terlalu besar. Coba gunakan foto dengan ukuran file lebih kecil.");
   } finally { URL.revokeObjectURL(url); }
