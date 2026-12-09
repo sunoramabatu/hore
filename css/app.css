@@ -2173,3 +2173,15 @@ body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(4
  #realizationPanel .v13-panel-body{max-height:calc(48dvh - 42px)!important}
  #realizationQuickBar{max-height:15dvh!important}
 }
+
+/* V14.0.41 — compact Video Realisasi dock */
+#realizationQuickBar { gap:8px !important; }
+#realizationQuickBar .video-realization-head { display:flex;align-items:center;justify-content:space-between;gap:12px;color:#f8fbff;font-size:15px; }
+#realizationQuickBar .video-realization-head button { min-width:38px;min-height:34px;padding:4px 12px;background:#203d5d;border:1px solid #55718f;font-size:20px; }
+#realizationQuickBar .video-realization-body { display:flex;align-items:center;gap:10px; }
+#realizationQuickBar .video-realization-body > button { flex:1;min-height:46px;background:linear-gradient(135deg,#07834f,#10a66b);font-size:14px; }
+#realizationQuickBar .video-realization-body .realization-speed-row { flex:0 0 42%;gap:7px; }
+#realizationQuickBar .video-realization-body label { color:#eaf2ff;font-size:13px; }
+#realizationQuickBar .video-realization-body select { flex:1;min-width:0;padding:10px 8px;border-radius:10px;background:#10243a;color:#fff;border:1px solid #58718c;font-weight:700; }
+#realizationQuickBar.is-minimized .video-realization-body { display:none; }
+@media(max-width:600px){#realizationQuickBar{padding:9px !important;}#realizationQuickBar .video-realization-body .realization-speed-row{flex-basis:44%;}}
