@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.48-MONITORING-CACHE-FIX";
+window.OYONID_BUILD = "V14.0.49-MONITORING-CLEANUP-CALENDAR-TOP";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -3993,6 +3993,11 @@ function v14SetPage(page){
   const uiBar=document.getElementById("uiBar");
   const isMonitoring=page==="monitoring";
   const isRealization=page==="realization";
+  if(isMonitoring){
+    if(v13RealizationLayer){map?.removeLayer(v13RealizationLayer);v13RealizationLayer=null;}
+    if(v13PlaybackLayer){map?.removeLayer(v13PlaybackLayer);v13PlaybackLayer=null;}
+    v13RealizationModeActive=false;
+  }
   // UI state belongs to its page: never carry customer cards or video errors
   // across Tagging, Monitoring and Realisasi.
   if(!isRealization)v14ClearVideoProgress();
