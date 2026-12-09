@@ -239,24 +239,21 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
   <div class="photo-caption"><span>📷</span><span id="playbackPhotoCaption">Pilih marker untuk melihat foto pelanggan</span></div><div id="playbackPhotoData" class="playback-photo-data" hidden></div>
 </div>
 
-<div id="realizationQuickBar" aria-label="Kontrol animasi realisasi" style="display:none">
-  <div class="realization-play-row">
-    <button id="quickRoutePlayBtn" type="button" aria-label="Putar perjalanan">▶ Putar</button>
-    <button id="quickRouteResetBtn" type="button" aria-label="Ulangi perjalanan">↺ Ulang</button>
+<div id="realizationQuickBar" aria-label="Video Realisasi" style="display:none">
+  <div class="video-realization-head">
+    <strong>🎬 Video Realisasi</strong>
+    <button id="videoRealizationToggleBtn" type="button" aria-expanded="true" aria-label="Minimalkan Video Realisasi">−</button>
+  </div>
+  <div class="video-realization-body">
     <button id="quickVideoDownloadBtn" type="button">⬇ Buat Video</button>
+    <div class="realization-speed-row">
+      <label for="quickVideoDuration">Durasi</label>
+      <select id="quickVideoDuration" aria-label="Pilih durasi video">
+        <option value="15">15 detik</option><option value="30" selected>30 detik</option><option value="45">45 detik</option>
+        <option value="60">1 menit</option><option value="120">2 menit</option><option value="300">5 menit</option>
+      </select>
+    </div>
   </div>
-  <div class="realization-speed-row" style="gap:8px;flex-wrap:wrap">
-    <small>Rentang video mengikuti tanggal awal dan akhir yang dipilih pada kalender Realisasi.</small>
-  </div>
-  <div class="realization-speed-row">
-    <label for="quickVideoDuration">Durasi video</label>
-    <select id="quickVideoDuration" aria-label="Pilih durasi video">
-      <option value="15">15 detik</option><option value="30" selected>30 detik</option><option value="45">45 detik</option>
-      <option value="60">1 menit</option><option value="120">2 menit</option><option value="300">5 menit</option>
-    </select>
-  </div>
-  <input id="quickRouteProgress" type="range" min="0" max="0" value="0" disabled aria-label="Posisi perjalanan" />
-  <small id="routePlaybackStatus" class="quick-route-status">Pilih tanggal untuk melihat perjalanan.</small>
 </div>
 <div id="map"></div>
 <button id="routeRecordFloatBtn" type="button" aria-pressed="false">▶ Mulai Rekam Rute</button>
