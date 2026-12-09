@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.43-MARKER-PHOTO-VIDEO-COLLAPSE";
+window.OYONID_BUILD = "V14.0.44-DYNAMIC-PHOTO-POSITION";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -902,6 +902,7 @@ function v14MinimizeOverlaysAfterMapTap(){
   const video=document.getElementById("realizationQuickBar");
   if(video&&video.style.display!=="none"&&!video.classList.contains("is-minimized")){
     video.classList.add("is-minimized");
+    document.body.classList.add("oyon-video-minimized");
     const b=document.getElementById("videoRealizationToggleBtn");if(b){b.textContent="+";b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Maksimalkan Video Realisasi");}
   }
 }
@@ -3981,6 +3982,7 @@ function v14SetPage(page){
   if(monitoring)monitoring.style.display=isMonitoring?"block":"none";
   if(realization)realization.style.display=isRealization?"block":"none";
   if(quick)quick.style.display=isRealization?"flex":"none";
+  document.body.classList.remove("oyon-video-minimized");
   document.body.classList.toggle("oyon-realization-active",isRealization);
   document.body.classList.toggle("oyon-monitoring-active",isMonitoring);
   if(uiBar){uiBar.style.display=isMonitoring?"none":"block";uiBar.classList.toggle("minimized",isRealization);const toggle=document.getElementById("toggleBtn");if(toggle)toggle.textContent=isRealization?"＋":"−";}
@@ -5120,6 +5122,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     const bar=document.getElementById("realizationQuickBar"),btn=document.getElementById("videoRealizationToggleBtn");
     if(!bar||!btn)return;
     const minimized=bar.classList.toggle("is-minimized");
+    document.body.classList.toggle("oyon-video-minimized",minimized);
     btn.textContent=minimized?"+":"−";
     btn.setAttribute("aria-expanded",String(!minimized));
     btn.setAttribute("aria-label",minimized?"Maksimalkan Video Realisasi":"Minimalkan Video Realisasi");
