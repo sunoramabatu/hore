@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.38-REALIZATION-MOBILE-LAYOUT";
+window.OYONID_BUILD = "V14.0.39-REALIZATION-MAP-FOCUS";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -3955,7 +3955,7 @@ function v14SetPage(page){
   const floatBtn=document.getElementById("fullMapBtn");if(floatBtn)floatBtn.style.display=isMonitoring?"none":"";
   if(!isMonitoring&&monitoring){monitoring.classList.remove("monitoring-full-map");document.body.classList.remove("oyon-monitoring-full-map");const restore=document.getElementById("monitoringRestoreBtn");if(restore)restore.style.display="none";}
   if(isMonitoring){pauseRouteHistory();v131InitMonitoringRange();}
-  if(isRealization){v131InitMonitoringRange();updateRealizationSummary();}
+  if(isRealization){v143ExitMapFocus();document.getElementById("realizationPanel")?.classList.remove("is-minimized");document.getElementById("realizationQuickBar")?.classList.remove("is-minimized");v131InitMonitoringRange();updateRealizationSummary();}
   setTimeout(()=>map?.invalidateSize?.({animate:false}),180);
 }
 let v14MonitoringActualLayer = null;
@@ -4457,11 +4457,29 @@ function searchRealizationCustomers(){
   host.innerHTML=rows.slice(0,20).map((x,i)=>`<button type="button" data-real-index="${i}" style="display:block;width:100%;text-align:left;padding:8px;border:0;border-bottom:1px solid #dbe3ec;background:transparent;color:inherit"><b>${String(getMappedValue(x.row||{},"NAMA")||x.row?.NAMA||"Pelanggan").replace(/[<>]/g,"")}</b><br><small>IDPEL ${String(x.row?.IDPEL||"-").replace(/[<>]/g,"")} • Meter ${String(getNoMeter(x.row||{})||"-").replace(/[<>]/g,"")}</small></button>`).join("");
   host.querySelectorAll("[data-real-index]").forEach(btn=>btn.addEventListener("click",()=>{const item=rows[Number(btn.dataset.realIndex)],lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);if(Number.isFinite(lat)&&Number.isFinite(lon)){map.flyTo([lat,lon],19,{duration:.7});v142ShowPlaybackCustomerCard(item);}}));
 }
-async function v142ShowPlaybackCustomerCard(item){
+async function v143HideRealizationCards(){
+  document.body.classList.add("oyon-realization-map-focus");
+  document.getElementById("realizationPanel")?.classList.add("is-map-hidden");
+  document.getElementById("realizationQuickBar")?.classList.add("is-map-hidden");
+  document.getElementById("playbackPhotoBox")?.classList.remove("is-visible");
+}
+function v143EnterMarkerFocus(){
+  document.body.classList.add("oyon-realization-map-focus");
+  document.getElementById("realizationPanel")?.classList.add("is-map-hidden");
+  document.getElementById("realizationQuickBar")?.classList.add("is-map-hidden");
+}
+function v143ExitMapFocus(){
+  document.body.classList.remove("oyon-realization-map-focus");
+  document.getElementById("realizationPanel")?.classList.remove("is-map-hidden");
+  document.getElementById("realizationQuickBar")?.classList.remove("is-map-hidden");
+  document.getElementById("playbackPhotoBox")?.classList.remove("is-visible");
+}
+function v142ShowPlaybackCustomerCard(item){
+  v143EnterMarkerFocus();
   const box=document.getElementById("playbackPhotoBox"),img=document.getElementById("playbackPhotoImage"),caption=document.getElementById("playbackPhotoCaption"),data=document.getElementById("playbackPhotoData");
   if(!box||!item)return;
   const row=item.row||{},name=String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan"),id=String(getMappedValue(row,"IDPEL")||row.IDPEL||"-"),meter=String(getNoMeter(row)||"-");
-  if(data){data.hidden=false;data.textContent=`${name} · IDPEL ${id} · Meter ${meter}`;}
+  if(data){data.hidden=false;data.textContent=`IDPEL ${id}`;}
   if(img){img.style.display="none";img.removeAttribute("src");}
   if(caption)caption.textContent="Memuat foto pelanggan…";
   box.classList.add("is-visible");
@@ -4486,7 +4504,7 @@ function showRealizationOnMap(){
     const name=String(getMappedValue(row,"NAMA")||row.NAMA||row.nama||"Pelanggan");
     const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||""),meter=String(getNoMeter(row)||"");
     const m=L.circleMarker([lat,lon],{radius:9,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.96}).addTo(v13RealizationLayer);
-    m.on("click",()=>v142ShowPlaybackCustomerCard(item));
+    m.on("click",e=>{if(e?.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);v142ShowPlaybackCustomerCard(item);});
     bounds.push([lat,lon]);
   });
   if(bounds.length){map.fitBounds(L.latLngBounds(bounds).pad(.15));showToast(`${bounds.length} pelanggan selesai ditampilkan. Yang belum selesai disembunyikan.`);}
@@ -4586,7 +4604,7 @@ function v13PlaybackClearDrawing() {
     const row=item.row||{};
     const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||"");
     const name=String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan");
-    pin.on("click",()=>v142ShowPlaybackCustomerCard(item));
+    pin.on("click",e=>{if(e?.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);v142ShowPlaybackCustomerCard(item);});
   });
   v13PlaybackMarker = null;
   v13PlaybackCurrentPosition = null;
@@ -5084,6 +5102,16 @@ document.addEventListener("DOMContentLoaded",()=>{
   });
   document.getElementById("quickVideoDownloadBtn")?.addEventListener("click", downloadRouteVideo);
   document.getElementById("playbackPhotoCloseBtn")?.addEventListener("click",()=>{document.getElementById("playbackPhotoBox")?.classList.remove("is-visible");});
+  document.getElementById("videoCardMinimizeBtn")?.addEventListener("click",()=>{
+    const card=document.getElementById("realizationQuickBar");if(!card)return;
+    const collapsed=card.classList.toggle("is-minimized");
+    const btn=document.getElementById("videoCardMinimizeBtn");
+    if(btn){btn.textContent=collapsed?"+":"−";btn.setAttribute("aria-expanded",String(!collapsed));btn.setAttribute("aria-label",collapsed?"Maximize card video":"Minimize card video");}
+  });
+  if(typeof map!=="undefined"&&map&&!map.__oyonRealizationMapFocusBound){
+    map.__oyonRealizationMapFocusBound=true;
+    map.on("click",()=>{if(document.body.classList.contains("oyon-realization-active"))v143HideRealizationCards();});
+  }
   v132InitGpsRecoveryControls();
   const photoInput = document.getElementById("locationPhotoInput");
   document.getElementById("locationPhotoBtn")?.addEventListener("click", () => photoInput?.click());
