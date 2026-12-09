@@ -4222,22 +4222,34 @@ function v14RenderMonitoringMarkers(){
   v14SetMonitoringDijVisibility();
 }
 
+let v14MonitoringDijEligibilityCache={key:"",ids:new Set()};
+function v14MonitoringDijEligibleIds(){
+  const range=v14MonitoringDateRange(),filter=v14AppliedDistanceFilter;
+  const day=filterHariBacaAktif?String(daftarHariBaca[indexHariBaca]||""):"ALL";
+  const records=v131AllCompletedRecords();
+  const key=[range.start,range.end,filter,day,records.length].join("|");
+  if(v14MonitoringDijEligibilityCache.key!==key){
+    const ids=new Set();
+    records.forEach(record=>{
+      if(record.dayKey<range.start||record.dayKey>range.end)return;
+      const item=v14CompareRecord(record);
+      if(filter!=="ALL"&&v14DistanceBucket(item.distance)!==filter)return;
+      if(filterHariBacaAktif&&getHariBaca(item.row||{})!==day)return;
+      const id=String(getMappedValue(item.row||{},"IDPEL")||item.row?.IDPEL||"");
+      if(id)ids.add(id);
+    });
+    v14MonitoringDijEligibilityCache={key,ids};
+  }
+  return v14MonitoringDijEligibilityCache.ids;
+}
 function v14MonitoringDijEligible(markerItem){
   if(document.getElementById("monitorShowDIJ")?.checked===false)return false;
   const id=String(getMappedValue(markerItem?.row||{},"IDPEL")||markerItem?.row?.IDPEL||"");
-  if(!id)return false;
-  const range=v14MonitoringDateRange(),filter=v14AppliedDistanceFilter;
-  return v131AllCompletedRecords().some(record=>{
-    if(record.dayKey<range.start||record.dayKey>range.end)return false;
-    const item=v14CompareRecord(record);
-    const recordId=String(getMappedValue(item.row||{},"IDPEL")||item.row?.IDPEL||"");
-    return recordId===id&&(filter==="ALL"||v14DistanceBucket(item.distance)===filter)&&(!filterHariBacaAktif||getHariBaca(item.row||{})===daftarHariBaca[indexHariBaca]);
-  });
+  return !!id&&v14MonitoringDijEligibleIds().has(id);
 }
 function v14SetMonitoringDijVisibility(){
   const visible=document.getElementById("monitorShowDIJ")?.checked!==false;
-  const filter=v14AppliedDistanceFilter,range=v14MonitoringDateRange();
-  const eligible=new Set(v131AllCompletedRecords().filter(x=>x.dayKey>=range.start&&x.dayKey<=range.end).map(v14CompareRecord).filter(x=>(filter==="ALL"||v14DistanceBucket(x.distance)===filter)&&(!filterHariBacaAktif||getHariBaca(x.row||{})===daftarHariBaca[indexHariBaca])).map(x=>String(getMappedValue(x.row||{},"IDPEL")||x.row?.IDPEL||"")));
+  const eligible=v14MonitoringDijEligibleIds();
   if(!Array.isArray(markers))return;
   markers.filter(m=>m.type==="DIJ"||m.type==="DIL").forEach(m=>{
     const id=String(getMappedValue(m.row||{},"IDPEL")||getMappedValue(m.row||{},"IDPEL")||m.row?.IDPEL||"");
