@@ -1243,7 +1243,7 @@ async function v13ShowPhotosAtPlayback(entry) {
     const caption=document.getElementById("playbackPhotoCaption");
     if(img){img.removeAttribute("src");img.style.display="none";}
     if(caption)caption.textContent="Belum ada foto untuk titik pelanggan ini";
-    box.classList.add("is-visible");
+    box.classList.remove("is-visible");
     return;
   }
   if(photo.id===v13CurrentPlaybackPhotoId)return;
@@ -4568,7 +4568,7 @@ function v13PlaybackClearDrawing() {
   v13CurrentPlaybackPhotoId = null;
   const photoBox = document.getElementById("playbackPhotoBox");
   if (photoBox) {
-    photoBox.classList.toggle("is-visible", document.body.classList.contains("oyon-realization-active"));
+    photoBox.classList.remove("is-visible");
     const img=document.getElementById("playbackPhotoImage");
     const caption=document.getElementById("playbackPhotoCaption");
     if(img){img.removeAttribute("src");img.style.display="none";}
@@ -5083,6 +5083,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     if (v13PlaybackFrame) { pauseRouteHistory(); v13PlaybackSetTimer(); }
   });
   document.getElementById("quickVideoDownloadBtn")?.addEventListener("click", downloadRouteVideo);
+  document.getElementById("playbackPhotoCloseBtn")?.addEventListener("click",()=>{document.getElementById("playbackPhotoBox")?.classList.remove("is-visible");});
   v132InitGpsRecoveryControls();
   const photoInput = document.getElementById("locationPhotoInput");
   document.getElementById("locationPhotoBtn")?.addEventListener("click", () => photoInput?.click());
