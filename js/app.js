@@ -4257,8 +4257,34 @@ function v14ApplyMonitoringDistanceFilter(){
   const button=document.getElementById("monitorDistanceApplyBtn");if(button)button.textContent="Tampilkan";
   showToast(`Filter diterapkan: ${labels[v14AppliedDistanceFilter]||labels.ALL}. Peta, angka, dan daftar disamakan.`);
 }
+function v14PopulateMonitoringHariFilter(){
+  const select=document.getElementById("monitorHariSelect");
+  if(!select)return;
+  // Hari Baca must remain available after customers move from workingRows
+  // into completedRecords/history. Read all known customer sources.
+  const rows=[
+    ...(Array.isArray(originalRows)?originalRows:[]),
+    ...(Array.isArray(workingRows)?workingRows:[]),
+    ...(Array.isArray(markers)?markers.map(item=>item?.row).filter(Boolean):[]),
+    ...(typeof v131AllCompletedRecords==="function"?v131AllCompletedRecords().map(item=>item?.row).filter(Boolean):[])
+  ];
+  const days=[...new Set(rows.map(row=>String(getHariBaca(row)||"").trim().toUpperCase()).filter(day=>day&&day!=="-"))]
+    .sort((a,b)=>a.localeCompare(b,"id",{numeric:true,sensitivity:"base"}));
+  const selected=select.value||"ALL";
+  select.replaceChildren();
+  const all=document.createElement("option");all.value="ALL";all.textContent="ALL";select.appendChild(all);
+  days.forEach(day=>{const option=document.createElement("option");option.value=day;option.textContent=day;select.appendChild(option);});
+  if(days.includes(selected)){select.value=selected;}
+  else if(filterHariBacaAktif&&days.includes(String(daftarHariBaca[indexHariBaca]||""))){select.value=daftarHariBaca[indexHariBaca];}
+  else{select.value="ALL";}
+  // Keep the shared Tagging filter state aligned with the actual selected option.
+  if(select.value==="ALL"){filterHariBacaAktif=false;indexHariBaca=0;}
+  else{filterHariBacaAktif=true;indexHariBaca=Math.max(0,days.indexOf(select.value));}
+  daftarHariBaca=days;
+}
 function openMonitoringPage(){
   if(!v14MonitoringPreviousState)v14MonitoringPreviousState={filterHariBacaAktif,indexHariBaca,showOrderNumbers};
+  v14PopulateMonitoringHariFilter();
   v14SetPage("monitoring");
   const distanceSelect=document.getElementById("monitorDistanceFilter");if(distanceSelect)distanceSelect.value=v14AppliedDistanceFilter;
   const distanceButton=document.getElementById("monitorDistanceApplyBtn");if(distanceButton)distanceButton.textContent="Tampilkan";
@@ -4406,7 +4432,7 @@ function v131RenderMonitoring(){
   put("monitoringDistance",v131FormatDistance(distance));put("monitoringDuration",v131FormatDuration(duration));
   put("monitoringPending",target?`Tersisa dari target aktif: ${pending}`:"Target belum tersedia — persentase belum dapat dihitung");put("monitoringDays",`${days.length} hari dengan data`);put("monitoringSessions",`${routes.length} sesi GPS`);
   const body=document.getElementById("monitoringDailyRows");
-  if(body){body.innerHTML=days.length?days.map(day=>{const d=byDay.get(day);const date=new Date(`${day}T12:00:00`).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"});return `<tr><td>${date}</td><td>${d.done.size}</td><td>${v131FormatDistance(d.distance)}</td><td>${v131FormatDuration(d.duration)}</td><td>${d.sessions}</td></tr>`;}).join(""):'<tr><td colspan="5">Tidak ada data pada rentang ini.</td></tr>';}
+  if(body){body.innerHTML=days.length?days.map(day=>{const d=byDay.get(day);const date=new Date(`${day}T12:00:00`).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"});return `<tr><td>${date}</td><td>${d.done.size}</td><td>${d.sessions?v131FormatDistance(d.distance):"—"}</td><td>${d.sessions?v131FormatDuration(d.duration):"—"}</td><td>${d.sessions}</td></tr>`;}).join(""):'<tr><td colspan="5">Tidak ada data pada rentang ini.</td></tr>';}
 }
 function v131InitMonitoringRange(){
   const startEl=document.getElementById("monitoringStartDate"),endEl=document.getElementById("monitoringEndDate");if(!startEl||!endEl)return;
