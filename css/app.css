@@ -2193,3 +2193,7 @@ body.oyon-realization-map-focus #realizationQuickBar{pointer-events:none}
 body.oyon-realization-map-focus #playbackPhotoBox.is-visible{display:block!important;pointer-events:auto}
 body.oyon-realization-map-focus #playbackPhotoBox.is-visible #playbackPhotoData{display:block!important;font-weight:900!important}
 body.oyon-realization-map-focus #playbackPhotoBox.is-visible .photo-caption{font-size:10px!important}
+
+#realizationMapRestoreBtn{display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;z-index:27000;padding:9px 13px;border:1px solid #6c9ac4;border-radius:12px;background:rgba(8,28,49,.94);color:#fff;font-size:12px;font-weight:900;box-shadow:0 5px 18px #0005}
+body.oyon-realization-map-focus #realizationMapRestoreBtn{display:block}
+body.oyon-realization-marker-focus #realizationMapRestoreBtn{display:none}
