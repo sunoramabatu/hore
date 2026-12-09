@@ -4224,13 +4224,12 @@ function v14RenderMonitoringMarkers(){
 
 function v14SetMonitoringDijVisibility(){
   const visible=document.getElementById("monitorShowDIJ")?.checked!==false;
-  const filter=v14AppliedDistanceFilter;
-  const range=v14MonitoringDateRange();
-  const eligible=new Set(v131AllCompletedRecords().filter(x=>x.dayKey>=range.start&&x.dayKey<=range.end).map(v14CompareRecord).filter(x=>filter==="ALL"||v14DistanceBucket(x.distance)===filter).map(x=>String(getMappedValue(x.row||{},"IDPEL")||x.row?.IDPEL||"")));
+  const filter=v14AppliedDistanceFilter,range=v14MonitoringDateRange();
+  const eligible=new Set(v131AllCompletedRecords().filter(x=>x.dayKey>=range.start&&x.dayKey<=range.end).map(v14CompareRecord).filter(x=>(filter==="ALL"||v14DistanceBucket(x.distance)===filter)&&(!filterHariBacaAktif||getHariBaca(x.row||{})===daftarHariBaca[indexHariBaca])).map(x=>String(getMappedValue(x.row||{},"IDPEL")||x.row?.IDPEL||"")));
   if(!Array.isArray(markers))return;
   markers.filter(m=>m.type==="DIJ"||m.type==="DIL").forEach(m=>{
-    const id=String(getMappedValue(m.row||{},"IDPEL")||m.row?.IDPEL||"");
-    const allowed=m.type==="DIJ" && visible && (filter==="ALL"||eligible.has(id)) && (!filterHariBacaAktif || getHariBaca(m.row)===daftarHariBaca[indexHariBaca]);
+    const id=String(getMappedValue(m.row||{},"IDPEL")||getMappedValue(m.row||{},"IDPEL")||m.row?.IDPEL||"");
+    const allowed=m.type==="DIJ"&&visible&&eligible.has(id);
     if(allowed){if(!clusterGroup.hasLayer(m.marker))clusterGroup.addLayer(m.marker);}
     else if(clusterGroup.hasLayer(m.marker))clusterGroup.removeLayer(m.marker);
   });
@@ -4408,12 +4407,48 @@ function v131RenderMonitoring(){
   const body=document.getElementById("monitoringDailyRows");
   if(body){body.innerHTML=days.length?days.map(day=>{const d=byDay.get(day);const date=new Date(`${day}T12:00:00`).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"});return `<tr><td>${date}</td><td>${d.done.size}</td><td>${v131FormatDistance(d.distance)}</td><td>${v131FormatDuration(d.duration)}</td><td>${d.sessions}</td></tr>`;}).join(""):'<tr><td colspan="5">Tidak ada data pada rentang ini.</td></tr>';}
 }
+let v14MonitoringCalendarMonth="";
+function v14RenderMonitoringCalendar(){
+  const host=document.getElementById("monitoringAvailableDates");if(!host)return;
+  const counts=new Map();
+  v131AllCompletedRecords().forEach(item=>{const key=String(item?.dayKey||"");if(/^\d{4}-\d{2}-\d{2}$/.test(key))counts.set(key,(counts.get(key)||0)+1);});
+  (Array.isArray(v13RouteSessions)?v13RouteSessions:[]).forEach(item=>{const key=v131MonitoringDayKey(item);if(key&&!counts.has(key))counts.set(key,0);});
+  const start=document.getElementById("monitoringStartDate")?.value||"",end=document.getElementById("monitoringEndDate")?.value||start;
+  const monthKey=v14MonitoringCalendarMonth||start.slice(0,7)||v13SelectedDate().slice(0,7);
+  const [year,month]=monthKey.split("-").map(Number);if(!year||!month)return;
+  const monthDate=new Date(year,month-1,1),label=monthDate.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+  const title=document.getElementById("monitoringMonthLabel");if(title)title.textContent=label.charAt(0).toUpperCase()+label.slice(1);
+  const offset=(monthDate.getDay()+6)%7,daysInMonth=new Date(year,month,0).getDate();let html="";
+  for(let i=0;i<offset;i++)html+='<span class="calendar-empty" aria-hidden="true"></span>';
+  for(let day=1;day<=daysInMonth;day++){
+    const key=`${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+    const has=counts.has(key),count=counts.get(key)||0,selected=key===start||key===end,inRange=!!start&&!!end&&key>=start&&key<=end;
+    html+=`<button type="button" class="realization-calendar-day${has?' has-data':''}${selected?' is-selected':''}${inRange?' is-in-range':''}" data-monitoring-date="${key}" ${has?'':'disabled'} aria-label="${day} ${label}${has?', '+count+' pelanggan selesai':', tidak ada data'}" aria-pressed="${selected?'true':'false'}"><strong>${day}</strong>${has?`<small>${count||'R'}</small>`:'<i></i>'}</button>`;
+  }
+  const trailing=(7-((offset+daysInMonth)%7))%7;for(let i=0;i<trailing;i++)html+='<span class="calendar-empty" aria-hidden="true"></span>';
+  host.innerHTML=html;
+}
+function v14SelectMonitoringCalendarDate(key){
+  const startEl=document.getElementById("monitoringStartDate"),endEl=document.getElementById("monitoringEndDate");if(!startEl||!endEl)return;
+  if(!startEl.value||endEl.value&&startEl.value!==endEl.value){startEl.value=key;endEl.value=key;}
+  else if(key<startEl.value){startEl.value=key;endEl.value=key;}
+  else endEl.value=key;
+  v14MonitoringCalendarMonth=key.slice(0,7);
+  v14RenderMonitoringCalendar();v131RenderMonitoring();v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();
+}
+function v14ShiftMonitoringCalendarMonth(delta){
+  const base=v14MonitoringCalendarMonth||document.getElementById("monitoringStartDate")?.value?.slice(0,7)||v13SelectedDate().slice(0,7);
+  const [y,m]=base.split("-").map(Number),next=new Date(y,m-1+delta,1);
+  v14MonitoringCalendarMonth=`${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,"0")}`;
+  v14RenderMonitoringCalendar();
+}
 function v131InitMonitoringRange(){
   const startEl=document.getElementById("monitoringStartDate"),endEl=document.getElementById("monitoringEndDate");if(!startEl||!endEl)return;
   const keys=[...v131AllCompletedRecords().map(x=>x.dayKey),...(v13RouteSessions||[]).map(v131MonitoringDayKey)].filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x))).sort();
   const first=keys[0]||v13SelectedDate(),last=keys[keys.length-1]||v13SelectedDate();
   if(!startEl.value)startEl.value=first;if(!endEl.value)endEl.value=last;
-  v131RenderMonitoring();
+  v14MonitoringCalendarMonth=startEl.value.slice(0,7);
+  v14RenderMonitoringCalendar();v131RenderMonitoring();
 }
 let v13CalendarMonth = "";
 function v13RenderAvailableRealizationDates(){
@@ -5084,9 +5119,10 @@ document.addEventListener("DOMContentLoaded",()=>{
   });
   document.getElementById("realizationMonthPrev")?.addEventListener("click",()=>v13ShiftCalendarMonth(-1));
   document.getElementById("realizationMonthNext")?.addEventListener("click",()=>v13ShiftCalendarMonth(1));
-  document.getElementById("monitoringApplyBtn")?.addEventListener("click",v131RenderMonitoring);
-  document.getElementById("monitoringStartDate")?.addEventListener("change",v131RenderMonitoring);
-  document.getElementById("monitoringEndDate")?.addEventListener("change",v131RenderMonitoring);
+  document.getElementById("monitoringMonthPrev")?.addEventListener("click",()=>v14ShiftMonitoringCalendarMonth(-1));
+  document.getElementById("monitoringMonthNext")?.addEventListener("click",()=>v14ShiftMonitoringCalendarMonth(1));
+  document.getElementById("monitoringAvailableDates")?.addEventListener("click",event=>{const day=event.target.closest("[data-monitoring-date]");if(day&&!day.disabled)v14SelectMonitoringCalendarDate(day.dataset.monitoringDate);});
+  document.getElementById("monitoringApplyBtn")?.addEventListener("click",()=>{v131RenderMonitoring();v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   updateRealizationSummary();
   v131InitMonitoringRange();
 
@@ -5108,8 +5144,6 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("monitorHariSelect")?.addEventListener("change",e=>{const value=e.target.value;filterHariBacaAktif=value!=="ALL";indexHariBaca=Math.max(0,daftarHariBaca.indexOf(value));v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitoringApplyBtn")?.addEventListener("click",()=>{v131RenderMonitoring();v14RenderMonitoringMarkers();});
   document.getElementById("monitorAuditExportBtn")?.addEventListener("click",v14DownloadMonitoringAudit);
-  document.getElementById("monitoringStartDate")?.addEventListener("change",()=>{v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
-  document.getElementById("monitoringEndDate")?.addEventListener("change",()=>{v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitorSearchBtn")?.addEventListener("click",v14MonitoringSearch);
   document.getElementById("monitorSearchInput")?.addEventListener("keydown",e=>{if(e.key==="Enter")v14MonitoringSearch();});
   document.getElementById("realizationToMonitoringBtn")?.addEventListener("click", openMonitoringPage);
