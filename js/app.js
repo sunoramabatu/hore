@@ -880,6 +880,33 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
    AUTO VIEWPORT RENDER
 ====================== */
 
+
+function v14MinimizeOverlaysAfterMapTap(){
+  const ui=document.getElementById("uiBar");
+  if(ui&&!ui.classList.contains("minimized")){
+    ui.classList.add("minimized");
+    const b=document.getElementById("toggleBtn");if(b)b.textContent="＋";
+  }
+  const realization=document.getElementById("realizationPanel");
+  if(realization&&realization.style.display!=="none"&&!realization.classList.contains("is-minimized")){
+    realization.classList.add("is-minimized");
+    const b=document.getElementById("realizationMinimizeBtn");if(b){b.textContent="⛶";b.setAttribute("aria-expanded","false");}
+  }
+  const monitoring=document.getElementById("monitoringPage");
+  if(monitoring&&monitoring.style.display!=="none"&&!monitoring.classList.contains("monitoring-collapsed")){
+    monitoring.classList.add("monitoring-collapsed");
+    const b=document.getElementById("monitoringMinBtn");if(b){b.textContent="＋";b.setAttribute("aria-expanded","false");}
+  }
+  const photo=document.getElementById("playbackPhotoBox");
+  if(photo)photo.classList.remove("is-visible");
+  const video=document.getElementById("realizationQuickBar");
+  if(video&&video.style.display!=="none"&&!video.classList.contains("is-minimized")){
+    video.classList.add("is-minimized");
+    const b=document.getElementById("videoRealizationToggleBtn");if(b){b.textContent="+";b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Maksimalkan Video Realisasi");}
+  }
+}
+map.on("click", v14MinimizeOverlaysAfterMapTap);
+
 map.on("moveend", renderVisibleMarkers);
 map.on("zoomend", renderVisibleMarkers);
 
