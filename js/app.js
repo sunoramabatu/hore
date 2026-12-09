@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.47-MONITORING-DIJ-LAYER-FIX";
+window.OYONID_BUILD = "V14.0.48-MONITORING-CACHE-FIX";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -4017,6 +4017,7 @@ function v14SetPage(page){
 }
 let v14MonitoringActualLayer = null;
 let v14MonitoringDijLayer = null;
+let v14MonitoringDijEligibilityCache = { key: "", records: [] };
 let v14MonitoringPreviousState = null;
 // V14.0.12: one committed filter state drives map, metrics and result list.
 let v14AppliedDistanceFilter = "ALL";
