@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.43-MARKER-PHOTO-VIDEO-COLLAPSE";
+window.OYONID_BUILD = "V14.0.46-MONITORING-LAYER-SEPARATION";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
