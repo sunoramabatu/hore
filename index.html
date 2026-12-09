@@ -189,7 +189,7 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
 <div id="monitoringPage" class="oyon-page-panel" style="display:none" aria-label="Halaman Monitoring">
   <div class="oyon-page-head">
     <strong>📊 OYONID MONITORING</strong>
-    <div class="monitoring-head-actions"><button id="monitoringMinBtn" type="button" aria-expanded="true" title="Minimize menu">−</button><button id="monitoringFullMapBtn" type="button">🗺️ Peta Penuh</button><button id="monitoringBackBtn" type="button">← Kembali ke Tagging</button></div>
+    <div class="monitoring-head-actions"><button id="monitoringFullMapBtn" type="button">🗺️ Peta Penuh</button><button id="monitoringBackBtn" type="button">← Kembali ke Tagging</button><button id="monitoringMinBtn" type="button" aria-expanded="true" title="Minimize menu">−</button></div>
   </div>
   <div class="oyon-page-body">
     <div class="oyon-monitoring-search" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
@@ -198,7 +198,7 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
       <div id="monitorSearchResults" style="flex-basis:100%;"></div>
     </div>
     <div class="oyon-monitoring-map-controls">
-      <label><input type="checkbox" id="monitorShowDIJ" checked> Marker DIJ</label>
+      <label><input type="checkbox" id="monitorShowDIJ" checked> Marker DIJ pelanggan selesai</label>
       <label><input type="checkbox" id="monitorShowActual" checked> Lokasi Realisasi</label>
       <label><input type="checkbox" id="monitorShowOrder" checked> Urutan Baca</label>
       <label>Hari Baca <select id="monitorHariSelect"><option value="ALL">ALL</option></select></label>
@@ -208,11 +208,21 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
     <section class="monitoring-compare-summary" id="monitoringDataAudit" aria-live="polite"><strong>🧪 Pemeriksaan Kualitas Data</strong><div class="monitoring-compare-metrics"><span id="monitorAuditTotal">0 data</span><span id="monitorAuditMissingDIJ">DIJ kosong: 0</span><span id="monitorAuditMissingActual">Realisasi kosong: 0</span><span id="monitorAuditDuplicate">IDPEL duplikat: 0</span><span id="monitorAuditHouse">Foto rumah tersedia: —</span><span id="monitorAuditMeter">Foto meter tersedia: —</span><span id="monitorAuditPhotoMissing">Tanpa foto: —</span><span id="monitorAuditPhotoInvalid">Format foto perlu dicek: —</span></div><small id="monitorAuditNote">Pemeriksaan mengikuti rentang tanggal dan filter Hari Baca yang aktif.</small><button id="monitorAuditExportBtn" type="button" class="ui-btn small-btn" style="margin-top:5px">⬇ Unduh Laporan Audit CSV</button></section>
     <section id="monitoringRangePanel" class="monitoring-range-panel" aria-label="Monitoring rentang tanggal">
       <div class="monitoring-range-title"><strong>📊 Monitoring Pekerjaan</strong><span>Harian / Rentang Tanggal</span></div>
-      <div class="monitoring-range-fields">
-        <label>Tanggal mulai<input id="monitoringStartDate" type="date"></label>
-        <label>Tanggal selesai<input id="monitoringEndDate" type="date"></label>
-        <button id="monitoringApplyBtn" type="button">Tampilkan</button>
+      <input id="monitoringStartDate" type="date" hidden />
+      <input id="monitoringEndDate" type="date" hidden />
+      <div class="realization-calendar monitoring-calendar" aria-label="Kalender tanggal Monitoring">
+        <div class="realization-calendar-head">
+          <button type="button" id="monitoringMonthPrev" aria-label="Bulan sebelumnya">‹</button>
+          <strong id="monitoringMonthLabel">Bulan</strong>
+          <button type="button" id="monitoringMonthNext" aria-label="Bulan berikutnya">›</button>
+        </div>
+        <div class="realization-calendar-grid realization-weekdays" aria-hidden="true">
+          <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+        </div>
+        <div id="monitoringAvailableDates" class="realization-calendar-grid"></div>
+        <div class="realization-calendar-legend"><span><i></i> Ada realisasi</span><span><b></b> Rentang dipilih</span></div>
       </div>
+      <button id="monitoringApplyBtn" type="button" class="monitoring-apply-range">Tampilkan rentang</button>
       <div class="monitoring-metrics" aria-live="polite">
         <div><b id="monitoringDone">0</b><small>Pelanggan selesai</small></div>
         <div><b id="monitoringPercent">0%</b><small>Realisasi dari target</small></div>
