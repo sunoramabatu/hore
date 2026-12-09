@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.41-VIDEO-REALISASI-CARD";
+window.OYONID_BUILD = "V14.0.42-MAP-TAP-COLLAPSE";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
