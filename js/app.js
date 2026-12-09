@@ -1919,7 +1919,7 @@ function applyMarkerFilter() {
     let visible = true;
 
     // FILTER JENIS MARKER
-    if (m.type === "DIJ" && (monitoringPageActive ? !monitoringShowDIJ : !showDIJ)) {
+    if (m.type === "DIJ" && (monitoringPageActive ? !v14MonitoringDijEligible(m) : !showDIJ)) {
       visible = false;
     }
 
