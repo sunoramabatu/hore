@@ -2173,3 +2173,23 @@ body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(4
  #realizationPanel .v13-panel-body{max-height:calc(48dvh - 42px)!important}
  #realizationQuickBar{max-height:15dvh!important}
 }
+
+/* V14.0.39 — Realisasi map-focus interaction and compact video card. */
+body.oyon-realization-active #realizationPanel.is-map-hidden,
+body.oyon-realization-active #realizationQuickBar.is-map-hidden{display:none!important}
+#realizationQuickBar{display:block!important;left:10px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;width:auto!important;max-width:430px!important;margin:0 auto!important;padding:0!important;overflow:hidden!important;border:1px solid rgba(126,181,230,.42)!important;border-radius:16px!important;background:rgba(8,25,44,.96)!important;box-shadow:0 10px 28px #0006!important;z-index:24000!important}
+#realizationQuickBar .video-card-head{display:flex!important;align-items:center!important;justify-content:space-between!important;min-height:42px!important;padding:5px 10px!important;color:#edf6ff!important;background:#102d4b!important}
+#realizationQuickBar .video-card-head strong{font-size:13px!important}
+#realizationQuickBar #videoCardMinimizeBtn{width:34px!important;height:32px!important;border:0!important;border-radius:9px!important;background:#294966!important;color:#fff!important;font-size:21px!important;font-weight:900!important}
+#realizationQuickBar .video-card-body{display:flex!important;align-items:center!important;gap:9px!important;padding:9px!important}
+#realizationQuickBar #quickVideoDownloadBtn{flex:1!important;min-width:0!important;min-height:42px!important;border:0!important;border-radius:11px!important;background:#07965b!important;color:#fff!important;font-size:13px!important;font-weight:900!important}
+#realizationQuickBar .video-duration-row{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:95px!important;color:#dcecff!important;font-size:10px!important}
+#realizationQuickBar #quickVideoDuration{width:100%!important;max-width:none!important;min-width:0!important;min-height:36px!important;padding:4px 7px!important}
+#realizationQuickBar.is-minimized .video-card-body{display:none!important}
+#realizationQuickBar.is-minimized{max-height:48px!important}
+body.oyon-realization-map-focus #playbackPhotoBox{display:none!important}
+body.oyon-realization-map-focus #realizationPanel,
+body.oyon-realization-map-focus #realizationQuickBar{pointer-events:none}
+body.oyon-realization-map-focus #playbackPhotoBox.is-visible{display:block!important;pointer-events:auto}
+body.oyon-realization-map-focus #playbackPhotoBox.is-visible #playbackPhotoData{display:block!important;font-weight:900!important}
+body.oyon-realization-map-focus #playbackPhotoBox.is-visible .photo-caption{font-size:10px!important}
