@@ -2212,3 +2212,6 @@ body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(4
 #realizationQuickBar .video-realization-body #quickVideoDuration{
   width:100%!important;max-width:none!important;min-width:0!important;
 }
+
+/* V14.0.43 — ensure the video body really collapses on map tap */
+#realizationQuickBar.is-minimized .video-realization-body{display:none!important;}
