@@ -3,10 +3,10 @@
   
 
 <head>
-  <link rel="stylesheet" href="./css/app.css?v=14.0.45">
-  <title>OyonID Map V14.0.45</title>
+  <link rel="stylesheet" href="./css/app.css?v=14.0.50">
+  <title>OyonID Map V14.0.50</title>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="manifest" href="./manifest.json"><meta name="theme-color" content="#0b2945"><meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -344,5 +344,45 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
 <script src="./js/app.js?v=14.0.49"></script>
 <script src="./js/mas-oyon.js?v=14.0.27"></script>
 <script src="./js/oyonid-video-engine-v2.js?v=14.0.21"></script>
+
+<div id="oyonPwaInstallPrompt" class="oyon-pwa-install" hidden role="dialog" aria-modal="false" aria-labelledby="oyonPwaInstallTitle">
+  <div class="oyon-pwa-install-card">
+    <button type="button" id="oyonPwaInstallClose" class="oyon-pwa-install-close" aria-label="Tutup">×</button>
+    <div class="oyon-pwa-install-icon">📍</div>
+    <h2 id="oyonPwaInstallTitle">Pasang OYONID Map</h2>
+    <p>Akses lebih cepat dari layar utama HP, seperti aplikasi biasa.</p>
+    <button type="button" id="oyonPwaInstallAction" class="oyon-pwa-install-primary">＋ Instal Sekarang</button>
+    <button type="button" id="oyonPwaInstallLater" class="oyon-pwa-install-later">Nanti</button>
+    <p id="oyonPwaInstallHelp" class="oyon-pwa-install-help" hidden></p>
+  </div>
+</div>
+<script>
+(function(){
+  let deferred=null;
+  const box=document.getElementById("oyonPwaInstallPrompt");
+  const action=document.getElementById("oyonPwaInstallAction");
+  const later=document.getElementById("oyonPwaInstallLater");
+  const close=document.getElementById("oyonPwaInstallClose");
+  const help=document.getElementById("oyonPwaInstallHelp");
+  if(!box||!action)return;
+  const standalone=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+  const key="oyon_pwa_install_later_v1";
+  const hide=()=>{box.hidden=true;};
+  const show=()=>{if(standalone())return;try{if(sessionStorage.getItem(key)==="dismissed")return;}catch(e){}box.hidden=false;};
+  window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferred=event;action.textContent="＋ Instal Sekarang";});
+  window.addEventListener("appinstalled",()=>{deferred=null;hide();try{localStorage.setItem("oyon_pwa_installed_v1","1");}catch(e){}});
+  action.addEventListener("click",async()=>{
+    if(deferred){deferred.prompt();const choice=await deferred.userChoice;deferred=null;if(choice?.outcome==="accepted")hide();return;}
+    help.hidden=false;
+    help.textContent=/iPhone|iPad|iPod/i.test(navigator.userAgent)?"Safari: tekan Bagikan, lalu pilih Tambahkan ke Layar Utama.":"Chrome Android: buka menu ⋮ lalu pilih Instal aplikasi atau Tambahkan ke layar utama.";
+    action.textContent="Mengerti";
+    action.onclick=hide;
+  });
+  const dismiss=()=>{hide();try{sessionStorage.setItem(key,"dismissed");}catch(e){}};
+  later.addEventListener("click",dismiss);close.addEventListener("click",dismiss);
+  window.addEventListener("load",()=>setTimeout(show,1800));
+  if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("[OYONID] Service worker:",err)));
+})();
+</script>
 </body>
 </html>
