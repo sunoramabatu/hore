@@ -2246,3 +2246,16 @@ body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(4
  #monitoringPage .monitoring-head-actions{gap:5px!important}
  #monitoringPage .oyon-page-head .monitoring-head-actions button{padding:7px 8px!important;font-size:10px!important}
 }
+
+/* V14.0.50 PWA install prompt */
+.oyon-pwa-install[hidden]{display:none!important}
+.oyon-pwa-install{position:fixed;inset:0;z-index:25000;display:flex;align-items:flex-end;justify-content:center;padding:16px;background:rgba(3,13,25,.42);backdrop-filter:blur(3px)}
+.oyon-pwa-install-card{position:relative;width:min(100%,420px);padding:22px 20px 18px;border-radius:22px;background:#0b2945;color:#fff;box-shadow:0 16px 48px #0006;text-align:center}
+.oyon-pwa-install-icon{font-size:34px;margin-bottom:6px}
+.oyon-pwa-install-card h2{margin:4px 24px 8px;font-size:20px}
+.oyon-pwa-install-card p{margin:0 0 16px;color:#d5e4f2;font-size:13px;line-height:1.5}
+.oyon-pwa-install-close{position:absolute;right:12px;top:10px;border:0;background:transparent;color:#fff;font-size:26px}
+.oyon-pwa-install-primary,.oyon-pwa-install-later{display:block;width:100%;border:0;border-radius:12px;padding:12px;font-weight:700}
+.oyon-pwa-install-primary{background:#1685dc;color:#fff}
+.oyon-pwa-install-later{margin-top:8px;background:rgba(255,255,255,.1);color:#fff}
+.oyon-pwa-install-help{margin:12px 0 0!important;padding:10px;border-radius:10px;background:rgba(255,255,255,.09)}
