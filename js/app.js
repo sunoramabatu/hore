@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.42-MAP-TAP-COLLAPSE";
+window.OYONID_BUILD = "V14.0.43-MARKER-PHOTO-VIDEO-COLLAPSE";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -905,7 +905,12 @@ function v14MinimizeOverlaysAfterMapTap(){
     const b=document.getElementById("videoRealizationToggleBtn");if(b){b.textContent="+";b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Maksimalkan Video Realisasi");}
   }
 }
-map.on("click", v14MinimizeOverlaysAfterMapTap);
+map.on("click", (event) => {
+  const target=event?.originalEvent?.target;
+  // A marker tap is for opening that customer's photo/data, not dismissing the card.
+  if(target?.closest?.(".leaflet-interactive,.leaflet-marker-icon,.leaflet-popup,.leaflet-control"))return;
+  v14MinimizeOverlaysAfterMapTap();
+});
 
 map.on("moveend", renderVisibleMarkers);
 map.on("zoomend", renderVisibleMarkers);
@@ -4513,7 +4518,7 @@ function showRealizationOnMap(){
     const name=String(getMappedValue(row,"NAMA")||row.NAMA||row.nama||"Pelanggan");
     const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||""),meter=String(getNoMeter(row)||"");
     const m=L.circleMarker([lat,lon],{radius:9,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.96}).addTo(v13RealizationLayer);
-    m.on("click",()=>v142ShowPlaybackCustomerCard(item));
+    m.on("click",(event)=>{if(event?.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);v142ShowPlaybackCustomerCard(item);});
     bounds.push([lat,lon]);
   });
   if(bounds.length){map.fitBounds(L.latLngBounds(bounds).pad(.15));showToast(`${bounds.length} pelanggan selesai ditampilkan. Yang belum selesai disembunyikan.`);}
