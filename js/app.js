@@ -4193,71 +4193,75 @@ function v14RenderMonitoringMarkers(){
   if(typeof map==="undefined"||typeof L==="undefined")return;
   if(v14MonitoringActualLayer)map.removeLayer(v14MonitoringActualLayer);
   v14MonitoringActualLayer=L.layerGroup().addTo(map);
-  const range=v14MonitoringDateRange(),showActual=document.getElementById("monitorShowActual")?.checked!==false;
+  const range=v14MonitoringDateRange();
+  const showActual=document.getElementById("monitorShowActual")?.checked!==false;
+  const showDIJ=document.getElementById("monitorShowDIJ")?.checked!==false;
   const filter=v14AppliedDistanceFilter;
   const records=v131AllCompletedRecords().filter(item=>item.dayKey>=range.start&&item.dayKey<=range.end).map(v14CompareRecord);
   v14RenderCompareSummary(records);
   v14RenderMonitoringDataAudit(records);
   v14AuditPhotoAvailability(records).catch(err=>console.warn("Audit foto Monitoring:",err));
-  const visible=records.filter(item=>(filter==="ALL"||v14DistanceBucket(item.distance)===filter)&&(!filterHariBacaAktif||getHariBaca(item.row||{})===daftarHariBaca[indexHariBaca]));
-  if(!showActual)return;
-  const seen=new Set();
-  visible.forEach(item=>{
-    if(!v13ValidActual(item))return;
-    const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);if(!validCoordinatePair(lat,lon))return;
-    const row=item.row||{},identity=String(item.completionId||item.identity||completionIdentity(row)),key=identity+"|"+item.dayKey;if(seen.has(key))return;seen.add(key);
-    const name=String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan").replace(/[<>]/g,"");const id=String(getMappedValue(row,"IDPEL")||row.IDPEL||"-").replace(/[<>]/g,"");
-    const dijLat=parseCoordinate(getMappedValue(row,"LAT DIJ")??row["LAT DIJ"]??row.LAT_DIJ),dijLon=parseCoordinate(getMappedValue(row,"LON DIJ")??row["LON DIJ"]??row.LON_DIJ);
-    const hasDIJ=validCoordinatePair(dijLat,dijLon),delta=item.distance===null?"Koordinat DIJ tidak tersedia":`Selisih DIJ–Realisasi: ${Math.round(item.distance)} m`;
-    if(hasDIJ){
-      const connector=L.polyline([[dijLat,dijLon],[lat,lon]],{color:"#f59e0b",weight:2,dashArray:"5 6",opacity:.9,interactive:false});
-      connector.addTo(v14MonitoringActualLayer);
-    }
-    const marker=L.circleMarker([lat,lon],{radius:8,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.95});
-    marker.on("click",()=>v14ShowMonitoringCompare(item));marker.addTo(v14MonitoringActualLayer);
-  });
-  // Re-apply the DIJ checkbox after every render, including map pan/zoom.
+  if(showActual){
+    const visible=records.filter(item=>(filter==="ALL"||v14DistanceBucket(item.distance)===filter)&&(!filterHariBacaAktif||getHariBaca(item.row||{})===daftarHariBaca[indexHariBaca]));
+    const seen=new Set();
+    visible.forEach(item=>{
+      if(!v13ValidActual(item))return;
+      const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);
+      if(!validCoordinatePair(lat,lon))return;
+      const row=item.row||{},identity=String(item.completionId||item.identity||completionIdentity(row)),key=identity+"|"+item.dayKey;
+      if(seen.has(key))return;seen.add(key);
+      const dijLat=getDIJLat(row),dijLon=getDIJLon(row),hasDIJ=validCoordinatePair(dijLat,dijLon);
+      if(showDIJ&&hasDIJ)L.polyline([[dijLat,dijLon],[lat,lon]],{color:"#f59e0b",weight:2,dashArray:"5 6",opacity:.9,interactive:false}).addTo(v14MonitoringActualLayer);
+      const marker=L.circleMarker([lat,lon],{radius:8,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.95});
+      marker.on("click",()=>v14ShowMonitoringCompare(item));marker.addTo(v14MonitoringActualLayer);
+    });
+  }
   v14SetMonitoringDijVisibility();
 }
-
-let v14MonitoringDijEligibilityCache={key:"",ids:new Set()};
-function v14MonitoringNormalizeId(value){
-  return String(value??"").replace(/\D/g,"");
-}
-function v14MonitoringDijEligibleIds(){
+function v14MonitoringNormalizeId(value){ return String(value??"").replace(/\D/g,""); }
+function v14MonitoringDijEligibleRecords(){
   const range=v14MonitoringDateRange(),filter=v14AppliedDistanceFilter;
   const day=filterHariBacaAktif?String(daftarHariBaca[indexHariBaca]||""):"ALL";
   const records=v131AllCompletedRecords();
   const key=[range.start,range.end,filter,day,records.length].join("|");
   if(v14MonitoringDijEligibilityCache.key!==key){
-    const ids=new Set();
-    records.forEach(record=>{
+    const eligible=records.filter(record=>{
       const dayKey=String(record.dayKey||"");
-      if(dayKey<range.start||dayKey>range.end)return;
+      if(dayKey<range.start||dayKey>range.end)return false;
       const item=v14CompareRecord(record),row=item.row||{};
-      if(filter!=="ALL"&&v14DistanceBucket(item.distance)!==filter)return;
-      if(filterHariBacaAktif&&getHariBaca(row)!==day)return;
+      if(filter!=="ALL"&&v14DistanceBucket(item.distance)!==filter)return false;
+      if(filterHariBacaAktif&&getHariBaca(row)!==day)return false;
       const id=v14MonitoringNormalizeId(getMappedValue(row,"IDPEL")??row.IDPEL??row.idpel);
-      if(id)ids.add(id);
+      return !!id&&validCoordinatePair(getDIJLat(row),getDIJLon(row));
     });
-    v14MonitoringDijEligibilityCache={key,ids};
+    v14MonitoringDijEligibilityCache={key,records:eligible};
   }
-  return v14MonitoringDijEligibilityCache.ids;
+  return v14MonitoringDijEligibilityCache.records;
 }
 function v14MonitoringDijEligible(markerItem){
-  if(document.getElementById("monitorShowDIJ")?.checked===false)return false;
   const id=v14MonitoringNormalizeId(getMappedValue(markerItem?.row||{},"IDPEL")??markerItem?.row?.IDPEL??markerItem?.row?.idpel);
-  return !!id&&v14MonitoringDijEligibleIds().has(id);
+  return !!id&&v14MonitoringDijEligibleRecords().some(record=>v14MonitoringNormalizeId(getMappedValue(record.row||{},"IDPEL")??record.row?.IDPEL)===id);
 }
 function v14SetMonitoringDijVisibility(){
   const visible=document.getElementById("monitorShowDIJ")?.checked!==false;
-  const eligible=v14MonitoringDijEligibleIds();
   if(!Array.isArray(markers))return;
   markers.filter(m=>m.type==="DIJ"||m.type==="DIL").forEach(m=>{
-    const id=v14MonitoringNormalizeId(getMappedValue(m.row||{},"IDPEL")??m.row?.IDPEL??m.row?.idpel);
-    const allowed=m.type==="DIJ"&&visible&&eligible.has(id);
-    if(allowed){if(!clusterGroup.hasLayer(m.marker))clusterGroup.addLayer(m.marker);}
-    else if(clusterGroup.hasLayer(m.marker))clusterGroup.removeLayer(m.marker);
+    if(clusterGroup?.hasLayer(m.marker))clusterGroup.removeLayer(m.marker);
+  });
+  if(v14MonitoringDijLayer){map.removeLayer(v14MonitoringDijLayer);v14MonitoringDijLayer=null;}
+  if(!visible||!document.body.classList.contains("oyon-monitoring-active"))return;
+  v14MonitoringDijLayer=L.layerGroup().addTo(map);
+  const seen=new Set();
+  v14MonitoringDijEligibleRecords().forEach(record=>{
+    const row=record.row||{},id=v14MonitoringNormalizeId(getMappedValue(row,"IDPEL")??row.IDPEL);
+    const key=id+"|"+record.dayKey;if(!id||seen.has(key))return;seen.add(key);
+    const lat=getDIJLat(row),lon=getDIJLon(row),color=getColor(getHariBaca(row));
+    if(!validCoordinatePair(lat,lon))return;
+    const size=[35,35],icon=L.divIcon({html:makeUrutanMarkerHTML(row,color),iconSize:size,iconAnchor:[17,17],className:"urutan-baca-marker"});
+    const marker=L.marker([lat,lon],{icon,pane:"customerMarkerPane",zIndexOffset:1000,riseOnHover:true});
+    marker.bindTooltip(String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan"),{direction:"top",offset:[0,-10],opacity:1,className:"marker-label marker-label-top"});
+    marker.on("click",()=>v14ShowMonitoringCompare(v14CompareRecord(record)));
+    marker.addTo(v14MonitoringDijLayer);
   });
 }
 function v14MonitoringSearch(){
@@ -4297,7 +4301,7 @@ function closeMonitoringPage(){
   if(typeof closeDetail==="function")closeDetail();
   if(v14MonitoringCompareLayer){map.removeLayer(v14MonitoringCompareLayer);v14MonitoringCompareLayer=null;}
   v14MonitoringCompareActive=false;
-  if(v14MonitoringActualLayer){map.removeLayer(v14MonitoringActualLayer);v14MonitoringActualLayer=null;}
+  if(v14MonitoringActualLayer){map.removeLayer(v14MonitoringActualLayer);v14MonitoringActualLayer=null;}\n  if(v14MonitoringDijLayer){map.removeLayer(v14MonitoringDijLayer);v14MonitoringDijLayer=null;}
   if(v14MonitoringPreviousState){filterHariBacaAktif=v14MonitoringPreviousState.filterHariBacaAktif;indexHariBaca=v14MonitoringPreviousState.indexHariBaca;showOrderNumbers=v14MonitoringPreviousState.showOrderNumbers;v14MonitoringPreviousState=null;}
   const photo=document.getElementById("playbackPhotoBox");if(photo)photo.classList.remove("is-visible");
   const data=document.getElementById("playbackPhotoData");if(data){data.hidden=true;data.textContent="";}
@@ -5164,7 +5168,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("monitorDistanceFilter")?.addEventListener("change",()=>{const hint=document.getElementById("monitorDistanceApplyBtn");if(hint){hint.textContent="Tampilkan *";hint.setAttribute("aria-label","Terapkan filter jarak yang dipilih");}});
   document.getElementById("monitoringMinBtn")?.addEventListener("click",v14ToggleMonitoringMenu);
   document.getElementById("monitorDistanceApplyBtn")?.addEventListener("click",v14ApplyMonitoringDistanceFilter);
-  document.getElementById("monitorShowDIJ")?.addEventListener("change",v14SetMonitoringDijVisibility);
+  document.getElementById("monitorShowDIJ")?.addEventListener("change",()=>{v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitorShowActual")?.addEventListener("change",v14RenderMonitoringMarkers);
 
   document.getElementById("monitorHariSelect")?.addEventListener("change",e=>{const value=e.target.value;filterHariBacaAktif=value!=="ALL";indexHariBaca=Math.max(0,daftarHariBaca.indexOf(value));v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
