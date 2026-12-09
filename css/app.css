@@ -2218,10 +2218,12 @@ body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(4
 
 /* V14.0.44 — customer photo card follows Video Realisasi card state */
 body.oyon-realization-active:not(.oyon-video-minimized) #playbackPhotoBox{
-  bottom:calc(36vh + 22px + env(safe-area-inset-bottom,0px)) !important;
+  /* Keep the photo card immediately above the expanded Video Realisasi card. */
+  bottom:calc(210px + env(safe-area-inset-bottom,0px)) !important;
   transition:bottom .22s ease;
 }
 body.oyon-realization-active.oyon-video-minimized #playbackPhotoBox{
-  bottom:calc(112px + env(safe-area-inset-bottom,0px)) !important;
+  /* The minimized video card is only its compact header. */
+  bottom:calc(82px + env(safe-area-inset-bottom,0px)) !important;
   transition:bottom .22s ease;
 }
