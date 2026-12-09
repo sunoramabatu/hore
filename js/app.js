@@ -4064,6 +4064,7 @@ async function v14ShowMonitoringCompare(item){
   if(v14MonitoringCompareLayer)map.removeLayer(v14MonitoringCompareLayer);
   if(v14MonitoringActualLayer)map.removeLayer(v14MonitoringActualLayer);
   v14MonitoringActualLayer=null;
+  if(v14MonitoringDijLayer)map.removeLayer(v14MonitoringDijLayer);
   if(clusterGroup&&map.hasLayer(clusterGroup))map.removeLayer(clusterGroup);
   v14MonitoringCompareLayer=L.layerGroup().addTo(map);
   v14MonitoringCompareActive=true;
