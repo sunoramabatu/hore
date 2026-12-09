@@ -3,8 +3,8 @@
   
 
 <head>
-  <link rel="stylesheet" href="./css/app.css?v=14.0.7">
-  <title>OyonID Map V14.0.25</title>
+  <link rel="stylesheet" href="./css/app.css?v=14.0.45">
+  <title>OyonID Map V14.0.45</title>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
@@ -49,6 +49,15 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
       </details>
     </div>
     <div id="fileNameLabel" style="font-size:12px;color:#555;"></div>
+    <div id="oyonUploadProgress" class="oyon-upload-progress" hidden aria-hidden="true" role="status" aria-live="polite">
+      <div class="oyon-upload-progress-card">
+        <div class="oyon-upload-logo" aria-hidden="true">📍</div>
+        <strong id="oyonUploadProgressTitle">Menyiapkan Excel</strong>
+        <span id="oyonUploadProgressDetail">Mohon tunggu, jangan tutup halaman.</span>
+        <div class="oyon-upload-progress-track"><div id="oyonUploadProgressBar" class="oyon-upload-progress-fill"></div></div>
+        <b id="oyonUploadProgressValue">0%</b>
+      </div>
+    </div>
     <div id="statusText"></div>
     <div id="welcomeMessage" class="welcome-message" style="display:none;"></div>
 
@@ -180,30 +189,26 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
 <div id="monitoringPage" class="oyon-page-panel" style="display:none" aria-label="Halaman Monitoring">
   <div class="oyon-page-head">
     <strong>📊 OYONID MONITORING</strong>
-    <div class="monitoring-head-actions"><button id="monitoringMinBtn" type="button" aria-expanded="true" title="Minimize menu">−</button><button id="monitoringFullMapBtn" type="button">🗺️ Peta Penuh</button><button id="monitoringBackBtn" type="button">← Kembali ke Tagging</button></div>
+    <div class="monitoring-head-actions"><button id="monitoringFullMapBtn" type="button">🗺️ Peta Penuh</button><button id="monitoringBackBtn" type="button">← Kembali ke Tagging</button><button id="monitoringMinBtn" type="button" aria-expanded="true" title="Minimize menu">−</button></div>
   </div>
   <div class="oyon-page-body">
-    <div class="oyon-monitoring-search" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
-      <input id="monitorSearchInput" type="search" inputmode="numeric" placeholder="Cari IDPEL / nomor meter (4 digit terakhir)" aria-label="Cari pelanggan Monitoring" style="flex:1;min-width:180px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;">
-      <button id="monitorSearchBtn" type="button" class="ui-btn small-btn">Cari</button>
-      <div id="monitorSearchResults" style="flex-basis:100%;"></div>
-    </div>
-    <div class="oyon-monitoring-map-controls">
-      <label><input type="checkbox" id="monitorShowDIJ" checked> Marker DIJ</label>
-      <label><input type="checkbox" id="monitorShowActual" checked> Lokasi Realisasi</label>
-      <label><input type="checkbox" id="monitorShowOrder" checked> Urutan Baca</label>
-      <label>Hari Baca <select id="monitorHariSelect"><option value="ALL">ALL</option></select></label>
-      <label>Selisih lokasi <select id="monitorDistanceFilter"><option value="ALL">Semua</option><option value="near">Sangat dekat (0–10 m)</option><option value="close">Dekat (11–30 m)</option><option value="medium">Sedang (31–100 m)</option><option value="far">Jauh (101–300 m)</option><option value="veryfar">Sangat jauh (&gt;300 m)</option><option value="missing">Koordinat tidak lengkap</option></select></label><button id="monitorDistanceApplyBtn" type="button" class="monitor-distance-apply">Tampilkan</button>
-    </div>
-    <section class="monitoring-compare-summary"><strong>📍 Evaluasi DIJ vs Realisasi</strong><div class="monitoring-compare-metrics"><span id="monitorCompareCount">0 pelanggan dibandingkan</span><span id="monitorCompareAverage">Rata-rata selisih: —</span><span id="monitorCompareFar">Jauh: 0</span></div><div id="monitorCompareList" class="monitoring-compare-list">Pilih rentang tanggal untuk melihat hasil perbandingan.</div></section>
-    <section class="monitoring-compare-summary" id="monitoringDataAudit" aria-live="polite"><strong>🧪 Pemeriksaan Kualitas Data</strong><div class="monitoring-compare-metrics"><span id="monitorAuditTotal">0 data</span><span id="monitorAuditMissingDIJ">DIJ kosong: 0</span><span id="monitorAuditMissingActual">Realisasi kosong: 0</span><span id="monitorAuditDuplicate">IDPEL duplikat: 0</span><span id="monitorAuditHouse">Foto rumah tersedia: —</span><span id="monitorAuditMeter">Foto meter tersedia: —</span><span id="monitorAuditPhotoMissing">Tanpa foto: —</span><span id="monitorAuditPhotoInvalid">Format foto perlu dicek: —</span></div><small id="monitorAuditNote">Pemeriksaan mengikuti rentang tanggal dan filter Hari Baca yang aktif.</small><button id="monitorAuditExportBtn" type="button" class="ui-btn small-btn" style="margin-top:5px">⬇ Unduh Laporan Audit CSV</button></section>
     <section id="monitoringRangePanel" class="monitoring-range-panel" aria-label="Monitoring rentang tanggal">
       <div class="monitoring-range-title"><strong>📊 Monitoring Pekerjaan</strong><span>Harian / Rentang Tanggal</span></div>
-      <div class="monitoring-range-fields">
-        <label>Tanggal mulai<input id="monitoringStartDate" type="date"></label>
-        <label>Tanggal selesai<input id="monitoringEndDate" type="date"></label>
-        <button id="monitoringApplyBtn" type="button">Tampilkan</button>
+      <input id="monitoringStartDate" type="date" hidden />
+      <input id="monitoringEndDate" type="date" hidden />
+      <div class="realization-calendar monitoring-calendar" aria-label="Kalender tanggal Monitoring">
+        <div class="realization-calendar-head">
+          <button type="button" id="monitoringMonthPrev" aria-label="Bulan sebelumnya">‹</button>
+          <strong id="monitoringMonthLabel">Bulan</strong>
+          <button type="button" id="monitoringMonthNext" aria-label="Bulan berikutnya">›</button>
+        </div>
+        <div class="realization-calendar-grid realization-weekdays" aria-hidden="true">
+          <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+        </div>
+        <div id="monitoringAvailableDates" class="realization-calendar-grid"></div>
+        <div class="realization-calendar-legend"><span><i></i> Ada realisasi</span><span><b></b> Rentang dipilih</span></div>
       </div>
+      <button id="monitoringApplyBtn" type="button" class="monitoring-apply-range">Tampilkan rentang</button>
       <div class="monitoring-metrics" aria-live="polite">
         <div><b id="monitoringDone">0</b><small>Pelanggan selesai</small></div>
         <div><b id="monitoringPercent">0%</b><small>Realisasi dari target</small></div>
@@ -214,6 +219,22 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
       <div class="monitoring-table-wrap"><table class="monitoring-table"><thead><tr><th>Tanggal</th><th>Selesai</th><th>Jarak</th><th>Durasi</th><th>Sesi</th></tr></thead><tbody id="monitoringDailyRows"><tr><td colspan="5">Pilih rentang tanggal.</td></tr></tbody></table></div>
       <p class="monitoring-note">Jarak dan durasi dihitung dari titik GPS yang tersimpan. Sesi GPS antarhari tidak disambungkan.</p>
     </section>
+
+    <div class="oyon-monitoring-search" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+      <input id="monitorSearchInput" type="search" inputmode="numeric" placeholder="Cari IDPEL / nomor meter (4 digit terakhir)" aria-label="Cari pelanggan Monitoring" style="flex:1;min-width:180px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;">
+      <button id="monitorSearchBtn" type="button" class="ui-btn small-btn">Cari</button>
+      <div id="monitorSearchResults" style="flex-basis:100%;"></div>
+    </div>
+    <div class="oyon-monitoring-map-controls">
+      <label><input type="checkbox" id="monitorShowDIJ" checked> Marker DIJ pelanggan selesai</label>
+      <label><input type="checkbox" id="monitorShowActual" checked> Lokasi Realisasi</label>
+
+      <label>Hari Baca <select id="monitorHariSelect"><option value="ALL">ALL</option></select></label>
+      <label>Selisih lokasi <select id="monitorDistanceFilter"><option value="ALL">Semua</option><option value="near">Sangat dekat (0–10 m)</option><option value="close">Dekat (11–30 m)</option><option value="medium">Sedang (31–100 m)</option><option value="far">Jauh (101–300 m)</option><option value="veryfar">Sangat jauh (&gt;300 m)</option><option value="missing">Koordinat tidak lengkap</option></select></label><button id="monitorDistanceApplyBtn" type="button" class="monitor-distance-apply">Tampilkan</button>
+    </div>
+    <section class="monitoring-compare-summary"><strong>📍 Evaluasi DIJ vs Realisasi</strong><div class="monitoring-compare-metrics"><span id="monitorCompareCount">0 pelanggan dibandingkan</span><span id="monitorCompareAverage">Rata-rata selisih: —</span><span id="monitorCompareFar">Jauh: 0</span></div><div id="monitorCompareList" class="monitoring-compare-list">Pilih rentang tanggal untuk melihat hasil perbandingan.</div></section>
+    <section class="monitoring-compare-summary" id="monitoringDataAudit" aria-live="polite"><strong>🧪 Pemeriksaan Kualitas Data</strong><div class="monitoring-compare-metrics"><span id="monitorAuditTotal">0 data</span><span id="monitorAuditMissingDIJ">DIJ kosong: 0</span><span id="monitorAuditMissingActual">Realisasi kosong: 0</span><span id="monitorAuditDuplicate">IDPEL duplikat: 0</span><span id="monitorAuditHouse">Foto rumah tersedia: —</span><span id="monitorAuditMeter">Foto meter tersedia: —</span><span id="monitorAuditPhotoMissing">Tanpa foto: —</span><span id="monitorAuditPhotoInvalid">Format foto perlu dicek: —</span></div><small id="monitorAuditNote">Pemeriksaan mengikuti rentang tanggal dan filter Hari Baca yang aktif.</small><button id="monitorAuditExportBtn" type="button" class="ui-btn small-btn" style="margin-top:5px">⬇ Unduh Laporan Audit CSV</button></section>
+
   </div>
 </div>
 <button id="monitoringRestoreBtn" type="button" aria-label="Tampilkan panel Monitoring" style="display:none;position:fixed;right:12px;top:12px;z-index:12050;padding:11px 14px;border:0;border-radius:12px;background:#0b2945;color:#fff;font-weight:700;box-shadow:0 4px 18px #0005">📋 Tampilkan Monitoring</button>
@@ -224,28 +245,27 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
 
 
 <div id="playbackPhotoBox" aria-live="polite">
+  <button id="playbackPhotoCloseBtn" type="button" aria-label="Tutup foto pelanggan">×</button>
+  
   <img id="playbackPhotoImage" alt="Foto lokasi saat playback" />
   <div class="photo-caption"><span>📷</span><span id="playbackPhotoCaption">Pilih marker untuk melihat foto pelanggan</span></div><div id="playbackPhotoData" class="playback-photo-data" hidden></div>
 </div>
 
-<div id="realizationQuickBar" aria-label="Kontrol animasi realisasi" style="display:none">
-  <div class="realization-play-row">
-    <button id="quickRoutePlayBtn" type="button" aria-label="Putar perjalanan">▶ Putar</button>
-    <button id="quickRouteResetBtn" type="button" aria-label="Ulangi perjalanan">↺ Ulang</button>
+<div id="realizationQuickBar" aria-label="Video Realisasi" style="display:none">
+  <div class="video-realization-head">
+    <strong>🎬 Video Realisasi</strong>
+    <button id="videoRealizationToggleBtn" type="button" aria-expanded="true" aria-label="Minimalkan Video Realisasi">−</button>
+  </div>
+  <div class="video-realization-body">
     <button id="quickVideoDownloadBtn" type="button">⬇ Buat Video</button>
+    <div class="realization-speed-row">
+      <label for="quickVideoDuration">Durasi</label>
+      <select id="quickVideoDuration" aria-label="Pilih durasi video">
+        <option value="15">15 detik</option><option value="30" selected>30 detik</option><option value="45">45 detik</option>
+        <option value="60">1 menit</option><option value="120">2 menit</option><option value="300">5 menit</option>
+      </select>
+    </div>
   </div>
-  <div class="realization-speed-row" style="gap:8px;flex-wrap:wrap">
-    <small>Rentang video mengikuti tanggal awal dan akhir yang dipilih pada kalender Realisasi.</small>
-  </div>
-  <div class="realization-speed-row">
-    <label for="quickVideoDuration">Durasi video</label>
-    <select id="quickVideoDuration" aria-label="Pilih durasi video">
-      <option value="15">15 detik</option><option value="30" selected>30 detik</option><option value="45">45 detik</option>
-      <option value="60">1 menit</option><option value="120">2 menit</option><option value="300">5 menit</option>
-    </select>
-  </div>
-  <input id="quickRouteProgress" type="range" min="0" max="0" value="0" disabled aria-label="Posisi perjalanan" />
-  <small id="routePlaybackStatus" class="quick-route-status">Pilih tanggal untuk melihat perjalanan.</small>
 </div>
 <div id="map"></div>
 <button id="routeRecordFloatBtn" type="button" aria-pressed="false">▶ Mulai Rekam Rute</button>
@@ -321,8 +341,8 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
 
 <!-- ZXing multi-format barcode reader; BarcodeDetector tetap tersedia sebagai fallback -->
 <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js"></script>
-<script src="./js/app.js?v=14.0.26"></script>
-<script src="./js/mas-oyon.js?v=14.0.26"></script>
+<script src="./js/app.js?v=14.0.49"></script>
+<script src="./js/mas-oyon.js?v=14.0.27"></script>
 <script src="./js/oyonid-video-engine-v2.js?v=14.0.21"></script>
 </body>
 </html>

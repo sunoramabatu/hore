@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.25-REFRESH-RESTORE-FIX";
+window.OYONID_BUILD = "V14.0.49-MONITORING-CLEANUP-CALENDAR-TOP";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -523,6 +523,35 @@ const statusText = document.getElementById("statusText");
 const searchBtn = document.getElementById("searchBtn");
 const searchInput = document.getElementById("searchInput");
 const zoomBtn = document.getElementById("zoomBtn");
+
+// V14.0.37 — visible Excel import progress; does not change the import/data pipeline.
+function oyonSetUploadProgress(title, detail, percent) {
+  const overlay = document.getElementById("oyonUploadProgress");
+  if (!overlay) return;
+  overlay.hidden = false;
+  overlay.setAttribute("aria-hidden", "false");
+  const uploadButton = document.getElementById("uploadExcelBtn");
+  if (uploadButton) uploadButton.disabled = true;
+  const titleNode = document.getElementById("oyonUploadProgressTitle");
+  const detailNode = document.getElementById("oyonUploadProgressDetail");
+  const bar = document.getElementById("oyonUploadProgressBar");
+  const value = document.getElementById("oyonUploadProgressValue");
+  if (titleNode) titleNode.textContent = title || "Memproses Excel";
+  if (detailNode) detailNode.textContent = detail || "Mohon tunggu, jangan tutup halaman.";
+  if (bar && Number.isFinite(Number(percent))) bar.style.width = Math.max(2, Math.min(100, Number(percent))) + "%";
+  if (value && Number.isFinite(Number(percent))) value.textContent = Math.round(Number(percent)) + "%";
+}
+function oyonHideUploadProgress(delay = 0) {
+  window.setTimeout(() => {
+    const overlay = document.getElementById("oyonUploadProgress");
+    if (!overlay) return;
+    overlay.hidden = true;
+    overlay.setAttribute("aria-hidden", "true");
+    const uploadButton = document.getElementById("uploadExcelBtn");
+    if (uploadButton) uploadButton.disabled = false;
+  }, Math.max(0, delay));
+}
+
 const downloadBtn = document.getElementById("downloadBtn");
 const clearSearchBtn = document.getElementById("clearSearchBtn");
 clearSearchBtn?.addEventListener("click", () => { searchInput.value=""; searchInput.focus(); document.getElementById("searchResults").innerHTML=""; });
@@ -850,6 +879,41 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 /* ======================
    AUTO VIEWPORT RENDER
 ====================== */
+
+
+function v14MinimizeOverlaysAfterMapTap(){
+  const ui=document.getElementById("uiBar");
+  if(ui&&!ui.classList.contains("minimized")){
+    ui.classList.add("minimized");
+    const b=document.getElementById("toggleBtn");if(b)b.textContent="＋";
+  }
+  const realization=document.getElementById("realizationPanel");
+  if(realization&&realization.style.display!=="none"&&!realization.classList.contains("is-minimized")){
+    realization.classList.add("is-minimized");
+    const b=document.getElementById("realizationMinimizeBtn");if(b){b.textContent="⛶";b.setAttribute("aria-expanded","false");}
+  }
+  const monitoring=document.getElementById("monitoringPage");
+  if(monitoring&&monitoring.style.display!=="none"&&!monitoring.classList.contains("monitoring-collapsed")){
+    monitoring.classList.add("monitoring-collapsed");
+    const b=document.getElementById("monitoringMinBtn");if(b){b.textContent="＋";b.setAttribute("aria-expanded","false");}
+  }
+  const photo=document.getElementById("playbackPhotoBox");
+  if(photo)photo.classList.remove("is-visible");
+  const video=document.getElementById("realizationQuickBar");
+  if(video&&video.style.display!=="none"&&!video.classList.contains("is-minimized")){
+    video.classList.add("is-minimized");
+    const b=document.getElementById("videoRealizationToggleBtn");if(b){b.textContent="+";b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Maksimalkan Video Realisasi");}
+  }
+}
+map.on("click", (event) => {
+  const target=event?.originalEvent?.target;
+  // Marker/control taps have their own actions. Only an empty-map tap dismisses overlays.
+  if(target?.closest?.(".leaflet-interactive,.leaflet-marker-icon,.leaflet-popup,.leaflet-control"))return;
+  v14MinimizeOverlaysAfterMapTap();
+  if(typeof closeDetail==="function")closeDetail();
+  const photo=document.getElementById("playbackPhotoBox");
+  if(photo)photo.classList.remove("is-visible");
+});
 
 map.on("moveend", renderVisibleMarkers);
 map.on("zoomend", renderVisibleMarkers);
@@ -1214,7 +1278,7 @@ async function v13ShowPhotosAtPlayback(entry) {
     const caption=document.getElementById("playbackPhotoCaption");
     if(img){img.removeAttribute("src");img.style.display="none";}
     if(caption)caption.textContent="Belum ada foto untuk titik pelanggan ini";
-    box.classList.add("is-visible");
+    box.classList.remove("is-visible");
     return;
   }
   if(photo.id===v13CurrentPlaybackPhotoId)return;
@@ -1385,15 +1449,21 @@ upload.onchange = e => {
   catch (storageError) { console.warn("[OYONID] Nama file tidak dapat disimpan ke localStorage:", storageError); }
 
   const reader = new FileReader();
+  oyonSetUploadProgress("Menyiapkan file Excel", file.name, 3);
+  reader.onprogress = event => { if (event.lengthComputable) oyonSetUploadProgress("Membaca file Excel", file.name, 3 + (event.loaded / event.total) * 17); };
   reader.onload = async evt => {
+    try {
+    oyonSetUploadProgress("Mengamankan data lama", "Membuat backup sebelum upload", 22);
     try {
       await oyonCreatePreImportBackup();
     } catch (backupError) {
       console.error("[OYONID] Backup sebelum upload gagal:", backupError);
       showToast("❌ Upload dibatalkan: backup data sebelumnya gagal dibuat. Data lama tetap dipertahankan.");
       upload.value = "";
+      oyonHideUploadProgress(900);
       return;
     }
+    oyonSetUploadProgress("Membaca isi Excel", "Mengenali sheet dan kolom", 35);
     const wb = XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
     oyonUploadedWorkbook = wb;
 
@@ -1416,12 +1486,14 @@ upload.onchange = e => {
       if (!proceed) {
         showToast("Upload dibatalkan. Data sebelumnya tetap digunakan.");
         upload.value = "";
+        oyonHideUploadProgress(0);
         return;
       }
     }
 
     // Foto adalah proses tambahan; kegagalannya tidak membatalkan pemuatan Excel.
     try {
+      oyonSetUploadProgress("Mengimpor foto", "Menyimpan foto pelanggan jika tersedia", 48);
       await oyonImportCustomerPhotosFromWorkbook(wb);
     } catch (photoImportError) {
       console.warn("[OYONID] Impor foto dari Excel dilewati:", photoImportError);
@@ -1466,6 +1538,7 @@ oyonMirrorLocal("originalHeaders", originalHeaders);
 oyonMirrorLocal("gpsNumberFormats", gpsNumberFormats);
 
 // Sheet 1 = daftar pelanggan aktif/tersisa.
+oyonSetUploadProgress("Memproses pelanggan", "Membaca daftar pelanggan dan riwayat selesai", 68);
 originalRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
 oyonMirrorLocal("sourceRows", originalRows);
 
@@ -1535,10 +1608,20 @@ workingRows = filterAlreadyCompletedRows(structuredClone(originalRows));
 
     // auto zoom setelah upload
     zoomToAllMarkers();
+    oyonSetUploadProgress("Selesai", `${"${originalRows.length}"} baris dibaca · ${"${workingRows.length}"} pelanggan tersisa`, 100);
+    oyonHideUploadProgress(1100);
+    } catch (importError) {
+      console.error("[OYONID] Proses upload Excel gagal:", importError);
+      showToast("❌ Upload Excel gagal diproses. Data sebelumnya dipertahankan jika proses belum selesai.");
+      oyonSetUploadProgress("Upload gagal", importError?.message || "Terjadi kesalahan saat memproses Excel", 100);
+      oyonHideUploadProgress(2200);
+    }
   };
   reader.onerror = () => {
     console.error("[OYONID] Gagal membaca file Excel:", reader.error);
     showToast("❌ File Excel gagal dibaca. Coba pilih file sekali lagi.");
+    oyonSetUploadProgress("Gagal membaca file", reader.error?.message || "File tidak dapat dibaca", 100);
+    oyonHideUploadProgress(2200);
   };
   reader.readAsArrayBuffer(file);
 };
@@ -1558,15 +1641,54 @@ hariBacaList = [...new Set(
 ====================== */
 
 /* V14.0.24 — full local data backup/restore (safe, explicit user action). */
+async function oyonReadPhotoDatabase() {
+  const db = await v13OpenPhotoDB();
+  try {
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction("photos","readonly"), store=tx.objectStore("photos");
+      const keysReq=store.getAllKeys(), valuesReq=store.getAll();
+      tx.oncomplete=()=>resolve((keysReq.result||[]).map((key,i)=>({key,value:valuesReq.result?.[i]})).filter(x=>x.value instanceof Blob));
+      tx.onerror=()=>reject(tx.error||new Error("Gagal membaca foto"));
+    });
+  } finally { db.close(); }
+}
+async function oyonWritePhotoDatabase(records, clearFirst=false) {
+  const db = await v13OpenPhotoDB();
+  try {
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("photos","readwrite"), store=tx.objectStore("photos");
+      if(clearFirst) store.clear();
+      (Array.isArray(records)?records:[]).forEach(item=>{
+        if(item && typeof item.key==="string" && item.value instanceof Blob) store.put(item.value,item.key);
+      });
+      tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error||new Error("Gagal memulihkan foto")); tx.onabort=()=>reject(tx.error||new Error("Pemulihan foto dibatalkan"));
+    });
+  } finally { db.close(); }
+}
+function oyonReadPhotoMetadataSnapshot() {
+  const keys=[OYON_PHOTO_META_KEY,OYON_CUSTOMER_PHOTO_META_KEY];
+  return Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)]));
+}
+function oyonRestorePhotoMetadataSnapshot(snapshot) {
+  if(!snapshot || typeof snapshot!=="object") return;
+  [OYON_PHOTO_META_KEY,OYON_CUSTOMER_PHOTO_META_KEY].forEach(key=>{
+    if(typeof snapshot[key]==="string") localStorage.setItem(key,snapshot[key]);
+    else localStorage.removeItem(key);
+  });
+}
 async function oyonFullBackupExport() {
   const db = await oyonOpenLocalDb();
   const rows = await new Promise((resolve,reject)=>{
     const tx=db.transaction("kv","readonly"), req=tx.objectStore("kv").getAll();
     req.onsuccess=()=>resolve(req.result||[]); req.onerror=()=>reject(req.error);
   });
+  const photoRecords=await oyonReadPhotoDatabase();
   const payload={
-    format:"OYONID_FULL_BACKUP", schema:1, createdAt:new Date().toISOString(),
-    appVersion:"14.0.24", indexedDB:{database:OYON_LOCAL_DB_NAME,store:"kv",records:rows},
+    format:"OYONID_FULL_BACKUP", schema:2, createdAt:new Date().toISOString(),
+    appVersion:window.OYONID_BUILD||"unknown",
+    indexedDB:{database:OYON_LOCAL_DB_NAME,store:"kv",records:rows},
+    photos:{database:OYON_PHOTO_DB,store:"photos",records:photoRecords},
+    photoMetadata:oyonReadPhotoMetadataSnapshot(),
     localState:{
       workingRows:Array.isArray(workingRows)?workingRows:[],
       sourceRows:Array.isArray(originalRows)?originalRows:[],
@@ -1582,12 +1704,12 @@ async function oyonFullBackupExport() {
   const url=URL.createObjectURL(blob), a=document.createElement("a");
   a.href=url; a.download=`OYONID_FULL_BACKUP_${new Date().toISOString().replace(/[:.]/g,"-")}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),3000);
-  showToast("Backup data aplikasi berhasil dibuat.");
+  showToast(`Backup lengkap berhasil dibuat: ${rows.length} data lokal + ${photoRecords.length} foto.`);
 }
 async function oyonFullBackupRestore(file) {
   if(!file) return;
   const text=await file.text(), data=JSON.parse(text);
-  if(data?.format!=="OYONID_FULL_BACKUP" || data?.schema!==1 || !Array.isArray(data?.indexedDB?.records))
+  if(data?.format!=="OYONID_FULL_BACKUP" || ![1,2].includes(data?.schema) || !Array.isArray(data?.indexedDB?.records))
     throw new Error("Format backup tidak dikenali atau tidak lengkap.");
   const state=data.localState||{};
   if(!confirm(`Pulihkan backup tanggal ${data.createdAt||"tidak diketahui"}? Data lokal saat ini akan diganti. Pastikan Anda sudah menyimpan backup kondisi sekarang.`)) return;
@@ -1599,13 +1721,19 @@ async function oyonFullBackupRestore(file) {
       req.onsuccess=()=>{resolve(req.result||[]);db.close();};req.onerror=()=>{reject(req.error);db.close();};};
     dbReq.onerror=()=>reject(dbReq.error);
   });
-  await oyonLocalPut("preRestoreBackup",{createdAt:new Date().toISOString(),records:current});
+  const currentPhotos=await oyonReadPhotoDatabase();
+  const currentPhotoMetadata=oyonReadPhotoMetadataSnapshot();
+  const preRestore={createdAt:new Date().toISOString(),records:current,photos:currentPhotos,photoMetadata:currentPhotoMetadata};
   const db=await oyonOpenLocalDb();
   await new Promise((resolve,reject)=>{
     const tx=db.transaction("kv","readwrite"),store=tx.objectStore("kv");
-    store.clear(); data.indexedDB.records.forEach(r=>{if(r&&typeof r.key==="string")store.put(r);});
+    store.clear();
+    data.indexedDB.records.forEach(r=>{if(r&&typeof r.key==="string"&&r.key!=="preRestoreBackup")store.put(r);});
+    store.put({key:"preRestoreBackup",value:preRestore,updatedAt:new Date().toISOString()});
     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });
+  if(data?.photos && Array.isArray(data.photos.records)) await oyonWritePhotoDatabase(data.photos.records,true);
+  if(data?.photoMetadata) oyonRestorePhotoMetadataSnapshot(data.photoMetadata);
   workingRows=Array.isArray(state.workingRows)?state.workingRows:[];
   originalRows=Array.isArray(state.sourceRows)?state.sourceRows:[];
   completedRecords=Array.isArray(state.completedRecords)?state.completedRecords:[];
@@ -1625,11 +1753,19 @@ async function oyonFullBackupRestore(file) {
 }
 async function oyonStorageAudit() {
   let estimate={usage:0,quota:0};
-  try{if(navigator.storage?.estimate)estimate=await navigator.storage.estimate();}
-  catch(e){}
+  try{if(navigator.storage?.estimate)estimate=await navigator.storage.estimate();}catch(e){}
   const usage=Number(estimate.usage||0),quota=Number(estimate.quota||0);
-  const mb=n=>`${(n/1048576).toFixed(1)} MB`;
-  const msg=`Penyimpanan browser terpakai: ${mb(usage)}${quota?` dari ${mb(quota)} (${Math.round(usage/quota*100)}%)`:""}.\nIndexedDB utama: ${OYON_LOCAL_DB_NAME}.\nCatatan: angka browser mencakup seluruh data situs, bukan OYONID saja.`;
+  const photoMeta=v13PhotoMetadata(),customerMeta=oyonCustomerPhotoMeta();
+  let photoCount=0,photoBytes=0;
+  try {
+    const photos=await oyonReadPhotoDatabase();
+    photoCount=photos.length;
+    photoBytes=photos.reduce((sum,item)=>sum+Number(item.value?.size||0),0);
+  } catch(e){console.warn("[OYONID] Audit database foto gagal",e);}
+  const mb=n=>`${(n/1048576).toFixed(2)} MB`;
+  const customerPhotoCount=Object.keys(customerMeta||{}).length;
+  const metaBytes=[OYON_PHOTO_META_KEY,OYON_CUSTOMER_PHOTO_META_KEY].reduce((sum,key)=>sum+new Blob([localStorage.getItem(key)||""]).size,0);
+  const msg=`PENYIMPANAN OYONID\\nBrowser: ${mb(usage)}${quota?` / ${mb(quota)} (${Math.round(usage/quota*100)}%)`:""}\\n\\nFoto di IndexedDB: ${photoCount} file • ${mb(photoBytes)}\\nMetadata foto lokasi: ${photoMeta.length} catatan\\nMetadata foto pelanggan: ${customerPhotoCount} catatan\\nUkuran metadata foto localStorage: ${mb(metaBytes)}\\n\\nCatatan: penggunaan browser mencakup seluruh data situs, bukan OYONID saja.`;
   alert(msg);
 }
 
@@ -1714,12 +1850,12 @@ function renderVisibleMarkers() {
   const showDIJ = document.getElementById("chkDIJ")?.checked ?? true;
   const showDIL = document.getElementById("chkDIL")?.checked ?? true;
   const monitoringPageActive = document.body.classList.contains("oyon-monitoring-active");
-  const monitoringShowDIJ = !monitoringPageActive || document.getElementById("monitorShowDIJ")?.checked === true;
 
   markers.forEach(item => {
     let visible = true;
-    if (item.type === "DIJ" && (monitoringPageActive ? !monitoringShowDIJ : !showDIJ)) visible = false;
-    if (item.type === "DIL" && !showDIL) visible = false;
+    if (monitoringPageActive && (item.type === "DIJ" || item.type === "DIL")) visible = false;
+    else if (item.type === "DIJ" && !showDIJ) visible = false;
+    if (item.type === "DIL" && !monitoringPageActive && !showDIL) visible = false;
     if (filterHariBacaAktif && getHariBaca(item.row) !== daftarHariBaca[indexHariBaca]) {
       visible = false;
     }
@@ -1770,7 +1906,6 @@ function applyMarkerFilter() {
   const showDIL =
     document.getElementById("chkDIL")?.checked ?? true;
   const monitoringPageActive = document.body.classList.contains("oyon-monitoring-active");
-  const monitoringShowDIJ = !monitoringPageActive || document.getElementById("monitorShowDIJ")?.checked === true;
 
   const hariAktif =
     filterHariBacaAktif
@@ -1783,11 +1918,13 @@ function applyMarkerFilter() {
     let visible = true;
 
     // FILTER JENIS MARKER
-    if (m.type === "DIJ" && (monitoringPageActive ? !monitoringShowDIJ : !showDIJ)) {
+    if (monitoringPageActive && (m.type === "DIJ" || m.type === "DIL")) {
+      visible = false;
+    } else if (m.type === "DIJ" && !showDIJ) {
       visible = false;
     }
 
-    if (m.type === "DIL" && !showDIL) {
+    if (m.type === "DIL" && !monitoringPageActive && !showDIL) {
       visible = false;
     }
 
@@ -3838,6 +3975,17 @@ function stopRouteRecording(){
   v142GpsStatus("stopped",`Rekaman selesai. ${count} titik GPS tersimpan.`,`Sesi berakhir ${new Date().toLocaleTimeString("id-ID")}.`);
   showToast(saved?`Rekaman rute disimpan: ${count} titik GPS.`:"Rekaman dihentikan; periksa penyimpanan lokal.");
 }
+function v14ClearVideoProgress(){
+  const progress=document.getElementById("v142VideoProgress");
+  if(!progress)return;
+  progress.hidden=true;
+  progress.removeAttribute("data-keep-error");
+  progress.dataset.keepError="";
+  const label=progress.querySelector("[data-label]");if(label)label.textContent="";
+  const detail=progress.querySelector("[data-detail]");if(detail)detail.textContent="";
+  const percent=progress.querySelector("[data-percent]");if(percent)percent.textContent="0%";
+  const bar=progress.querySelector("[data-bar]");if(bar)bar.style.width="0%";
+}
 function v14SetPage(page){
   const monitoring=document.getElementById("monitoringPage");
   const realization=document.getElementById("realizationPanel");
@@ -3845,6 +3993,21 @@ function v14SetPage(page){
   const uiBar=document.getElementById("uiBar");
   const isMonitoring=page==="monitoring";
   const isRealization=page==="realization";
+  if(isMonitoring){
+    if(v13RealizationLayer){map?.removeLayer(v13RealizationLayer);v13RealizationLayer=null;}
+    if(v13PlaybackLayer){map?.removeLayer(v13PlaybackLayer);v13PlaybackLayer=null;}
+    v13RealizationModeActive=false;
+  }
+  // UI state belongs to its page: never carry customer cards or video errors
+  // across Tagging, Monitoring and Realisasi.
+  if(!isRealization)v14ClearVideoProgress();
+  if(typeof closeDetail==="function")closeDetail();
+  const photo=document.getElementById("playbackPhotoBox");
+  if(photo)photo.classList.remove("is-visible");
+  const photoImage=document.getElementById("playbackPhotoImage");
+  if(photoImage){photoImage.removeAttribute("src");photoImage.style.display="none";}
+  const photoData=document.getElementById("playbackPhotoData");
+  if(photoData){photoData.hidden=true;photoData.textContent="";}
   if(monitoring)monitoring.style.display=isMonitoring?"block":"none";
   if(realization)realization.style.display=isRealization?"block":"none";
   if(quick)quick.style.display=isRealization?"flex":"none";
@@ -3852,12 +4015,14 @@ function v14SetPage(page){
   document.body.classList.toggle("oyon-monitoring-active",isMonitoring);
   if(uiBar){uiBar.style.display=isMonitoring?"none":"block";uiBar.classList.toggle("minimized",isRealization);const toggle=document.getElementById("toggleBtn");if(toggle)toggle.textContent=isRealization?"＋":"−";}
   const floatBtn=document.getElementById("fullMapBtn");if(floatBtn)floatBtn.style.display=isMonitoring?"none":"";
-  if(!isMonitoring&&monitoring){monitoring.classList.remove("monitoring-full-map");document.body.classList.remove("oyon-monitoring-full-map");const restore=document.getElementById("monitoringRestoreBtn");if(restore)restore.style.display="none";}
+  if(!isMonitoring&&monitoring){monitoring.classList.remove("monitoring-full-map","monitoring-collapsed");document.body.classList.remove("oyon-monitoring-full-map");const restore=document.getElementById("monitoringRestoreBtn");if(restore)restore.style.display="none";const min=document.getElementById("monitoringMinBtn");if(min){min.textContent="−";min.setAttribute("aria-expanded","true");}}
   if(isMonitoring){pauseRouteHistory();v131InitMonitoringRange();}
   if(isRealization){v131InitMonitoringRange();updateRealizationSummary();}
   setTimeout(()=>map?.invalidateSize?.({animate:false}),180);
 }
 let v14MonitoringActualLayer = null;
+let v14MonitoringDijLayer = null;
+let v14MonitoringDijEligibilityCache = { key: "", records: [] };
 let v14MonitoringPreviousState = null;
 // V14.0.12: one committed filter state drives map, metrics and result list.
 let v14AppliedDistanceFilter = "ALL";
@@ -3906,6 +4071,7 @@ async function v14ShowMonitoringCompare(item){
   if(v14MonitoringCompareLayer)map.removeLayer(v14MonitoringCompareLayer);
   if(v14MonitoringActualLayer)map.removeLayer(v14MonitoringActualLayer);
   v14MonitoringActualLayer=null;
+  if(v14MonitoringDijLayer)map.removeLayer(v14MonitoringDijLayer);
   if(clusterGroup&&map.hasLayer(clusterGroup))map.removeLayer(clusterGroup);
   v14MonitoringCompareLayer=L.layerGroup().addTo(map);
   v14MonitoringCompareActive=true;
@@ -3929,19 +4095,43 @@ async function v14ShowMonitoringCompare(item){
   if(right)right.innerHTML=`<h3>🟢 Lokasi Realisasi</h3><b>${name.replace(/[<>]/g,"")}</b><div>IDPEL: ${id.replace(/[<>]/g,"")}</div><div>Koordinat: ${hasReal?realLat+", "+realLon:"Belum tersedia"}</div><div>Tanggal: ${item.dayKey||"-"}</div><strong>Selisih: ${dist}</strong>`;
   const title=document.getElementById("detailCardTitle");if(title)title.textContent="📍 Perbandingan DIJ & Realisasi";
   const panel=document.getElementById("detailPanel");
+  // Initialize shared card controls before opening it; Monitoring previously
+  // added the minimized class without ensuring the + button had a listener.
+  oyonInitDetailCardControls();
   if(panel){
-    panel.classList.add("open","monitoring-compare-card","is-minimized");
+    panel.classList.add("open","monitoring-compare-card");
+    panel.classList.remove("is-minimized","is-maximized");
     panel.style.removeProperty("top");panel.style.removeProperty("left");panel.style.removeProperty("right");panel.style.removeProperty("width");
-    const minBtn=document.getElementById("detailCardMinBtn");if(minBtn)minBtn.textContent="＋";
+    const minBtn=document.getElementById("detailCardMinBtn");if(minBtn)minBtn.textContent="−";
     const maxBtn=document.getElementById("detailCardMaxBtn");if(maxBtn)maxBtn.style.display="none";
   }
   hasSelectedCustomer=true;window.currentDetailRow=row;
   const toggle=document.querySelector("#detailPanel .detail-compare-toggle");if(toggle)toggle.style.display="none";
-  panel?.classList.add("monitoring-compare-card");
   const photoBox=document.getElementById("detailCustomerPhoto"),img=document.getElementById("detailCustomerPhotoImage"),cap=document.getElementById("detailCustomerPhotoCaption");
-  if(photoBox&&img){photoBox.hidden=true;if(oyonDetailPhotoUrl){URL.revokeObjectURL(oyonDetailPhotoUrl);oyonDetailPhotoUrl=null;}
-    try{const identity=oyonCustomerPhotoIdentity(row);let blob=await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"house"));let label="Foto rumah";if(!blob){blob=await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"meter"));label="Foto meter";}if(blob){oyonDetailPhotoUrl=URL.createObjectURL(blob);img.src=oyonDetailPhotoUrl;cap.textContent=label;photoBox.hidden=false;}else{cap.textContent="Foto pelanggan belum tersedia";photoBox.hidden=false;}}
-    catch(e){cap.textContent="Foto gagal dibaca";photoBox.hidden=false;}
+  if(photoBox&&img){
+    photoBox.hidden=true;
+    if(oyonDetailPhotoUrl){URL.revokeObjectURL(oyonDetailPhotoUrl);oyonDetailPhotoUrl=null;}
+    try{
+      const identity=oyonCustomerPhotoIdentity(row);
+      let blob=identity&&identity!=="|"?await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"house")):null;
+      let label="Foto rumah";
+      if(!blob&&identity&&identity!=="|"){blob=await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"meter"));label="Foto meter";}
+      if(blob){
+        oyonDetailPhotoUrl=URL.createObjectURL(blob);img.src=oyonDetailPhotoUrl;cap.textContent=label;photoBox.hidden=false;
+      }else{
+        // Excel Update may carry a data-URL thumbnail even when the original Blob
+        // database has not yet been restored on this device.
+        const photoHeaders=[["FOTO RUMAH DATA","Foto rumah"],["FOTO METER DATA","Foto meter"]];
+        let dataUrl="";
+        for(const [header,caption] of photoHeaders){
+          const key=Object.keys(row||{}).find(k=>normalizeHeader(k)===normalizeHeader(header));
+          const candidate=key?String(row[key]||"").trim():"";
+          if(/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(candidate)){dataUrl=candidate;label=caption;break;}
+        }
+        if(dataUrl){img.src=dataUrl;cap.textContent=label+" (thumbnail Excel)";photoBox.hidden=false;}
+        else{cap.textContent="Foto pelanggan belum tersedia pada data ini";photoBox.hidden=false;}
+      }
+    }catch(e){cap.textContent="Foto gagal dibaca";photoBox.hidden=false;}
   }
   if(points.length===2){map.fitBounds(L.latLngBounds(points),{padding:[90,90],maxZoom:19});}
   else if(points.length===1){map.flyTo(points[0],19,{duration:.6});}
@@ -4014,44 +4204,75 @@ function v14RenderMonitoringMarkers(){
   if(typeof map==="undefined"||typeof L==="undefined")return;
   if(v14MonitoringActualLayer)map.removeLayer(v14MonitoringActualLayer);
   v14MonitoringActualLayer=L.layerGroup().addTo(map);
-  const range=v14MonitoringDateRange(),showActual=document.getElementById("monitorShowActual")?.checked!==false;
+  const range=v14MonitoringDateRange();
+  const showActual=document.getElementById("monitorShowActual")?.checked!==false;
+  const showDIJ=document.getElementById("monitorShowDIJ")?.checked!==false;
   const filter=v14AppliedDistanceFilter;
   const records=v131AllCompletedRecords().filter(item=>item.dayKey>=range.start&&item.dayKey<=range.end).map(v14CompareRecord);
   v14RenderCompareSummary(records);
   v14RenderMonitoringDataAudit(records);
   v14AuditPhotoAvailability(records).catch(err=>console.warn("Audit foto Monitoring:",err));
-  const visible=records.filter(item=>(filter==="ALL"||v14DistanceBucket(item.distance)===filter)&&(!filterHariBacaAktif||getHariBaca(item.row||{})===daftarHariBaca[indexHariBaca]));
-  if(!showActual)return;
-  const seen=new Set();
-  visible.forEach(item=>{
-    if(!v13ValidActual(item))return;
-    const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);if(!validCoordinatePair(lat,lon))return;
-    const row=item.row||{},identity=String(item.completionId||item.identity||completionIdentity(row)),key=identity+"|"+item.dayKey;if(seen.has(key))return;seen.add(key);
-    const name=String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan").replace(/[<>]/g,"");const id=String(getMappedValue(row,"IDPEL")||row.IDPEL||"-").replace(/[<>]/g,"");
-    const dijLat=parseCoordinate(getMappedValue(row,"LAT DIJ")??row["LAT DIJ"]??row.LAT_DIJ),dijLon=parseCoordinate(getMappedValue(row,"LON DIJ")??row["LON DIJ"]??row.LON_DIJ);
-    const hasDIJ=validCoordinatePair(dijLat,dijLon),delta=item.distance===null?"Koordinat DIJ tidak tersedia":`Selisih DIJ–Realisasi: ${Math.round(item.distance)} m`;
-    if(hasDIJ){
-      const connector=L.polyline([[dijLat,dijLon],[lat,lon]],{color:"#f59e0b",weight:2,dashArray:"5 6",opacity:.9,interactive:false});
-      connector.addTo(v14MonitoringActualLayer);
-    }
-    const marker=L.circleMarker([lat,lon],{radius:8,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.95});
-    marker.on("click",()=>v14ShowMonitoringCompare(item));marker.addTo(v14MonitoringActualLayer);
-  });
-  // Re-apply the DIJ checkbox after every render, including map pan/zoom.
+  if(showActual){
+    const visible=records.filter(item=>(filter==="ALL"||v14DistanceBucket(item.distance)===filter)&&(!filterHariBacaAktif||getHariBaca(item.row||{})===daftarHariBaca[indexHariBaca]));
+    const seen=new Set();
+    visible.forEach(item=>{
+      if(!v13ValidActual(item))return;
+      const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);
+      if(!validCoordinatePair(lat,lon))return;
+      const row=item.row||{},identity=String(item.completionId||item.identity||completionIdentity(row)),key=identity+"|"+item.dayKey;
+      if(seen.has(key))return;seen.add(key);
+      const dijLat=getDIJLat(row),dijLon=getDIJLon(row),hasDIJ=validCoordinatePair(dijLat,dijLon);
+      if(showDIJ&&hasDIJ)L.polyline([[dijLat,dijLon],[lat,lon]],{color:"#f59e0b",weight:2,dashArray:"5 6",opacity:.9,interactive:false}).addTo(v14MonitoringActualLayer);
+      const marker=L.circleMarker([lat,lon],{radius:8,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.95});
+      marker.on("click",()=>v14ShowMonitoringCompare(item));marker.addTo(v14MonitoringActualLayer);
+    });
+  }
   v14SetMonitoringDijVisibility();
 }
-
+function v14MonitoringNormalizeId(value){ return String(value??"").replace(/\D/g,""); }
+function v14MonitoringDijEligibleRecords(){
+  const range=v14MonitoringDateRange(),filter=v14AppliedDistanceFilter;
+  const day=filterHariBacaAktif?String(daftarHariBaca[indexHariBaca]||""):"ALL";
+  const records=v131AllCompletedRecords();
+  const key=[range.start,range.end,filter,day,records.length].join("|");
+  if(v14MonitoringDijEligibilityCache.key!==key){
+    const eligible=records.filter(record=>{
+      const dayKey=String(record.dayKey||"");
+      if(dayKey<range.start||dayKey>range.end)return false;
+      const item=v14CompareRecord(record),row=item.row||{};
+      if(filter!=="ALL"&&v14DistanceBucket(item.distance)!==filter)return false;
+      if(filterHariBacaAktif&&getHariBaca(row)!==day)return false;
+      const id=v14MonitoringNormalizeId(getMappedValue(row,"IDPEL")??row.IDPEL??row.idpel);
+      return !!id&&validCoordinatePair(getDIJLat(row),getDIJLon(row));
+    });
+    v14MonitoringDijEligibilityCache={key,records:eligible};
+  }
+  return v14MonitoringDijEligibilityCache.records;
+}
+function v14MonitoringDijEligible(markerItem){
+  const id=v14MonitoringNormalizeId(getMappedValue(markerItem?.row||{},"IDPEL")??markerItem?.row?.IDPEL??markerItem?.row?.idpel);
+  return !!id&&v14MonitoringDijEligibleRecords().some(record=>v14MonitoringNormalizeId(getMappedValue(record.row||{},"IDPEL")??record.row?.IDPEL)===id);
+}
 function v14SetMonitoringDijVisibility(){
   const visible=document.getElementById("monitorShowDIJ")?.checked!==false;
-  const filter=v14AppliedDistanceFilter;
-  const range=v14MonitoringDateRange();
-  const eligible=new Set(v131AllCompletedRecords().filter(x=>x.dayKey>=range.start&&x.dayKey<=range.end).map(v14CompareRecord).filter(x=>filter==="ALL"||v14DistanceBucket(x.distance)===filter).map(x=>String(getMappedValue(x.row||{},"IDPEL")||x.row?.IDPEL||"")));
   if(!Array.isArray(markers))return;
   markers.filter(m=>m.type==="DIJ"||m.type==="DIL").forEach(m=>{
-    const id=String(getMappedValue(m.row||{},"IDPEL")||m.row?.IDPEL||"");
-    const allowed=m.type==="DIJ" && visible && (filter==="ALL"||eligible.has(id)) && (!filterHariBacaAktif || getHariBaca(m.row)===daftarHariBaca[indexHariBaca]);
-    if(allowed){if(!clusterGroup.hasLayer(m.marker))clusterGroup.addLayer(m.marker);}
-    else if(clusterGroup.hasLayer(m.marker))clusterGroup.removeLayer(m.marker);
+    if(clusterGroup?.hasLayer(m.marker))clusterGroup.removeLayer(m.marker);
+  });
+  if(v14MonitoringDijLayer){map.removeLayer(v14MonitoringDijLayer);v14MonitoringDijLayer=null;}
+  if(!visible||!document.body.classList.contains("oyon-monitoring-active"))return;
+  v14MonitoringDijLayer=L.layerGroup().addTo(map);
+  const seen=new Set();
+  v14MonitoringDijEligibleRecords().forEach(record=>{
+    const row=record.row||{},id=v14MonitoringNormalizeId(getMappedValue(row,"IDPEL")??row.IDPEL);
+    const key=id+"|"+record.dayKey;if(!id||seen.has(key))return;seen.add(key);
+    const lat=getDIJLat(row),lon=getDIJLon(row),color=getColor(getHariBaca(row));
+    if(!validCoordinatePair(lat,lon))return;
+    const size=[35,35],icon=L.divIcon({html:makeUrutanMarkerHTML(row,color),iconSize:size,iconAnchor:[17,17],className:"urutan-baca-marker"});
+    const marker=L.marker([lat,lon],{icon,pane:"customerMarkerPane",zIndexOffset:1000,riseOnHover:true});
+    marker.bindTooltip(String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan"),{direction:"top",offset:[0,-10],opacity:1,className:"marker-label marker-label-top"});
+    marker.on("click",()=>v14ShowMonitoringCompare(v14CompareRecord(record)));
+    marker.addTo(v14MonitoringDijLayer);
   });
 }
 function v14MonitoringSearch(){
@@ -4081,16 +4302,24 @@ function openMonitoringPage(){
   v14SetPage("monitoring");
   const distanceSelect=document.getElementById("monitorDistanceFilter");if(distanceSelect)distanceSelect.value=v14AppliedDistanceFilter;
   const distanceButton=document.getElementById("monitorDistanceApplyBtn");if(distanceButton)distanceButton.textContent="Tampilkan";
-  const order=document.getElementById("monitorShowOrder");if(order)order.checked=showOrderNumbers;
+
   const day=document.getElementById("monitorHariSelect");if(day)day.value=filterHariBacaAktif?(daftarHariBaca[indexHariBaca]||"ALL"):"ALL";
   v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();
   if(typeof v131RenderMonitoring==="function")v131RenderMonitoring();
 }
 function closeMonitoringPage(){
-  if(v14MonitoringCompareLayer){map.removeLayer(v14MonitoringCompareLayer);v14MonitoringCompareLayer=null;}v14MonitoringCompareActive=false;
+  // Close the selected customer/compare card before leaving Monitoring.
+  if(typeof closeDetail==="function")closeDetail();
+  if(v14MonitoringCompareLayer){map.removeLayer(v14MonitoringCompareLayer);v14MonitoringCompareLayer=null;}
+  v14MonitoringCompareActive=false;
   if(v14MonitoringActualLayer){map.removeLayer(v14MonitoringActualLayer);v14MonitoringActualLayer=null;}
+  if(v14MonitoringDijLayer){map.removeLayer(v14MonitoringDijLayer);v14MonitoringDijLayer=null;}
   if(v14MonitoringPreviousState){filterHariBacaAktif=v14MonitoringPreviousState.filterHariBacaAktif;indexHariBaca=v14MonitoringPreviousState.indexHariBaca;showOrderNumbers=v14MonitoringPreviousState.showOrderNumbers;v14MonitoringPreviousState=null;}
+  const photo=document.getElementById("playbackPhotoBox");if(photo)photo.classList.remove("is-visible");
+  const data=document.getElementById("playbackPhotoData");if(data){data.hidden=true;data.textContent="";}
   v14SetPage("tagging");
+  const page=document.getElementById("monitoringPage");if(page)page.classList.remove("monitoring-collapsed","monitoring-full-map");
+  document.body.classList.remove("oyon-monitoring-full-map","oyon-monitoring-active");
   if(typeof applyHariBacaFilter==="function" && markers?.length)applyHariBacaFilter();
 }
 
@@ -4220,12 +4449,48 @@ function v131RenderMonitoring(){
   const body=document.getElementById("monitoringDailyRows");
   if(body){body.innerHTML=days.length?days.map(day=>{const d=byDay.get(day);const date=new Date(`${day}T12:00:00`).toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"});return `<tr><td>${date}</td><td>${d.done.size}</td><td>${v131FormatDistance(d.distance)}</td><td>${v131FormatDuration(d.duration)}</td><td>${d.sessions}</td></tr>`;}).join(""):'<tr><td colspan="5">Tidak ada data pada rentang ini.</td></tr>';}
 }
+let v14MonitoringCalendarMonth="";
+function v14RenderMonitoringCalendar(){
+  const host=document.getElementById("monitoringAvailableDates");if(!host)return;
+  const counts=new Map();
+  v131AllCompletedRecords().forEach(item=>{const key=String(item?.dayKey||"");if(/^\d{4}-\d{2}-\d{2}$/.test(key))counts.set(key,(counts.get(key)||0)+1);});
+  (Array.isArray(v13RouteSessions)?v13RouteSessions:[]).forEach(item=>{const key=v131MonitoringDayKey(item);if(key&&!counts.has(key))counts.set(key,0);});
+  const start=document.getElementById("monitoringStartDate")?.value||"",end=document.getElementById("monitoringEndDate")?.value||start;
+  const monthKey=v14MonitoringCalendarMonth||start.slice(0,7)||v13SelectedDate().slice(0,7);
+  const [year,month]=monthKey.split("-").map(Number);if(!year||!month)return;
+  const monthDate=new Date(year,month-1,1),label=monthDate.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+  const title=document.getElementById("monitoringMonthLabel");if(title)title.textContent=label.charAt(0).toUpperCase()+label.slice(1);
+  const offset=(monthDate.getDay()+6)%7,daysInMonth=new Date(year,month,0).getDate();let html="";
+  for(let i=0;i<offset;i++)html+='<span class="calendar-empty" aria-hidden="true"></span>';
+  for(let day=1;day<=daysInMonth;day++){
+    const key=`${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+    const has=counts.has(key),count=counts.get(key)||0,selected=key===start||key===end,inRange=!!start&&!!end&&key>=start&&key<=end;
+    html+=`<button type="button" class="realization-calendar-day${has?' has-data':''}${selected?' is-selected':''}${inRange?' is-in-range':''}" data-monitoring-date="${key}" ${has?'':'disabled'} aria-label="${day} ${label}${has?', '+count+' pelanggan selesai':', tidak ada data'}" aria-pressed="${selected?'true':'false'}"><strong>${day}</strong>${has?`<small>${count||'R'}</small>`:'<i></i>'}</button>`;
+  }
+  const trailing=(7-((offset+daysInMonth)%7))%7;for(let i=0;i<trailing;i++)html+='<span class="calendar-empty" aria-hidden="true"></span>';
+  host.innerHTML=html;
+}
+function v14SelectMonitoringCalendarDate(key){
+  const startEl=document.getElementById("monitoringStartDate"),endEl=document.getElementById("monitoringEndDate");if(!startEl||!endEl)return;
+  if(!startEl.value||endEl.value&&startEl.value!==endEl.value){startEl.value=key;endEl.value=key;}
+  else if(key<startEl.value){startEl.value=key;endEl.value=key;}
+  else endEl.value=key;
+  v14MonitoringCalendarMonth=key.slice(0,7);
+  v14RenderMonitoringCalendar();v131RenderMonitoring();v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();
+}
+function v14ShiftMonitoringCalendarMonth(delta){
+  const base=v14MonitoringCalendarMonth||document.getElementById("monitoringStartDate")?.value?.slice(0,7)||v13SelectedDate().slice(0,7);
+  const [y,m]=base.split("-").map(Number),next=new Date(y,m-1+delta,1);
+  v14MonitoringCalendarMonth=`${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,"0")}`;
+  v14RenderMonitoringCalendar();
+}
 function v131InitMonitoringRange(){
   const startEl=document.getElementById("monitoringStartDate"),endEl=document.getElementById("monitoringEndDate");if(!startEl||!endEl)return;
   const keys=[...v131AllCompletedRecords().map(x=>x.dayKey),...(v13RouteSessions||[]).map(v131MonitoringDayKey)].filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x))).sort();
   const first=keys[0]||v13SelectedDate(),last=keys[keys.length-1]||v13SelectedDate();
   if(!startEl.value)startEl.value=first;if(!endEl.value)endEl.value=last;
-  v131RenderMonitoring();
+  v14MonitoringCalendarMonth=startEl.value.slice(0,7);
+  v14RenderMonitoringCalendar();v131RenderMonitoring();
 }
 let v13CalendarMonth = "";
 function v13RenderAvailableRealizationDates(){
@@ -4361,7 +4626,7 @@ function showRealizationOnMap(){
     const name=String(getMappedValue(row,"NAMA")||row.NAMA||row.nama||"Pelanggan");
     const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||""),meter=String(getNoMeter(row)||"");
     const m=L.circleMarker([lat,lon],{radius:9,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.96}).addTo(v13RealizationLayer);
-    m.on("click",()=>v142ShowPlaybackCustomerCard(item));
+    m.on("click",(event)=>{if(event?.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);v142ShowPlaybackCustomerCard(item);});
     bounds.push([lat,lon]);
   });
   if(bounds.length){map.fitBounds(L.latLngBounds(bounds).pad(.15));showToast(`${bounds.length} pelanggan selesai ditampilkan. Yang belum selesai disembunyikan.`);}
@@ -4443,7 +4708,7 @@ function v13PlaybackClearDrawing() {
   v13CurrentPlaybackPhotoId = null;
   const photoBox = document.getElementById("playbackPhotoBox");
   if (photoBox) {
-    photoBox.classList.toggle("is-visible", document.body.classList.contains("oyon-realization-active"));
+    photoBox.classList.remove("is-visible");
     const img=document.getElementById("playbackPhotoImage");
     const caption=document.getElementById("playbackPhotoCaption");
     if(img){img.removeAttribute("src");img.style.display="none";}
@@ -4896,9 +5161,10 @@ document.addEventListener("DOMContentLoaded",()=>{
   });
   document.getElementById("realizationMonthPrev")?.addEventListener("click",()=>v13ShiftCalendarMonth(-1));
   document.getElementById("realizationMonthNext")?.addEventListener("click",()=>v13ShiftCalendarMonth(1));
-  document.getElementById("monitoringApplyBtn")?.addEventListener("click",v131RenderMonitoring);
-  document.getElementById("monitoringStartDate")?.addEventListener("change",v131RenderMonitoring);
-  document.getElementById("monitoringEndDate")?.addEventListener("change",v131RenderMonitoring);
+  document.getElementById("monitoringMonthPrev")?.addEventListener("click",()=>v14ShiftMonitoringCalendarMonth(-1));
+  document.getElementById("monitoringMonthNext")?.addEventListener("click",()=>v14ShiftMonitoringCalendarMonth(1));
+  document.getElementById("monitoringAvailableDates")?.addEventListener("click",event=>{const day=event.target.closest("[data-monitoring-date]");if(day&&!day.disabled)v14SelectMonitoringCalendarDate(day.dataset.monitoringDate);});
+  document.getElementById("monitoringApplyBtn")?.addEventListener("click",()=>{v131RenderMonitoring();v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   updateRealizationSummary();
   v131InitMonitoringRange();
 
@@ -4914,14 +5180,12 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("monitorDistanceFilter")?.addEventListener("change",()=>{const hint=document.getElementById("monitorDistanceApplyBtn");if(hint){hint.textContent="Tampilkan *";hint.setAttribute("aria-label","Terapkan filter jarak yang dipilih");}});
   document.getElementById("monitoringMinBtn")?.addEventListener("click",v14ToggleMonitoringMenu);
   document.getElementById("monitorDistanceApplyBtn")?.addEventListener("click",v14ApplyMonitoringDistanceFilter);
-  document.getElementById("monitorShowDIJ")?.addEventListener("change",v14SetMonitoringDijVisibility);
+  document.getElementById("monitorShowDIJ")?.addEventListener("change",()=>{v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitorShowActual")?.addEventListener("change",v14RenderMonitoringMarkers);
-  document.getElementById("monitorShowOrder")?.addEventListener("change",()=>{showOrderNumbers=!!document.getElementById("monitorShowOrder")?.checked;markers.filter(m=>m.type==="DIJ").forEach(m=>{const color=getColor(getHariBaca(m.row));const size=[35,35];m.marker.setIcon(L.divIcon({html:makeUrutanMarkerHTML(m.row,color),iconSize:size,iconAnchor:[17.5,17.5],className:"urutan-baca-marker"}));});});
+
   document.getElementById("monitorHariSelect")?.addEventListener("change",e=>{const value=e.target.value;filterHariBacaAktif=value!=="ALL";indexHariBaca=Math.max(0,daftarHariBaca.indexOf(value));v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitoringApplyBtn")?.addEventListener("click",()=>{v131RenderMonitoring();v14RenderMonitoringMarkers();});
   document.getElementById("monitorAuditExportBtn")?.addEventListener("click",v14DownloadMonitoringAudit);
-  document.getElementById("monitoringStartDate")?.addEventListener("change",()=>{v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
-  document.getElementById("monitoringEndDate")?.addEventListener("change",()=>{v14SetMonitoringDijVisibility();v14RenderMonitoringMarkers();});
   document.getElementById("monitorSearchBtn")?.addEventListener("click",v14MonitoringSearch);
   document.getElementById("monitorSearchInput")?.addEventListener("keydown",e=>{if(e.key==="Enter")v14MonitoringSearch();});
   document.getElementById("realizationToMonitoringBtn")?.addEventListener("click", openMonitoringPage);
@@ -4958,6 +5222,17 @@ document.addEventListener("DOMContentLoaded",()=>{
     if (v13PlaybackFrame) { pauseRouteHistory(); v13PlaybackSetTimer(); }
   });
   document.getElementById("quickVideoDownloadBtn")?.addEventListener("click", downloadRouteVideo);
+
+  document.getElementById("videoRealizationToggleBtn")?.addEventListener("click",()=>{
+    const bar=document.getElementById("realizationQuickBar"),btn=document.getElementById("videoRealizationToggleBtn");
+    if(!bar||!btn)return;
+    const minimized=bar.classList.toggle("is-minimized");
+    btn.textContent=minimized?"+":"−";
+    btn.setAttribute("aria-expanded",String(!minimized));
+    btn.setAttribute("aria-label",minimized?"Maksimalkan Video Realisasi":"Minimalkan Video Realisasi");
+  });
+
+  document.getElementById("playbackPhotoCloseBtn")?.addEventListener("click",()=>{document.getElementById("playbackPhotoBox")?.classList.remove("is-visible");});
   v132InitGpsRecoveryControls();
   const photoInput = document.getElementById("locationPhotoInput");
   document.getElementById("locationPhotoBtn")?.addEventListener("click", () => photoInput?.click());

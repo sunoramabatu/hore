@@ -2135,3 +2135,114 @@ body.oyon-realization-active #playbackPhotoBox .playback-photo-data{font-size:10
   .mas-oyon-head{padding:9px 10px !important}
   .mas-oyon-head strong{font-size:15px !important}
 }
+
+/* V14.0.37 — compact, high-contrast upload progress overlay */
+.oyon-upload-progress[hidden]{display:none!important}
+.oyon-upload-progress{position:fixed;inset:0;z-index:100500;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(3,12,27,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.oyon-upload-progress-card{width:min(92vw,390px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 22px;border:1px solid rgba(107,183,255,.55);border-radius:24px;background:linear-gradient(145deg,#102b49,#07172b);color:#f7fbff;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.oyon-upload-logo{width:66px;height:66px;display:grid;place-items:center;border-radius:50%;font-size:34px;background:rgba(35,119,226,.18);border:2px solid rgba(89,171,255,.65);animation:oyonUploadPulse 1.35s ease-in-out infinite}
+.oyon-upload-progress-card strong{font-size:20px;line-height:1.25}
+.oyon-upload-progress-card span{font-size:13px;line-height:1.45;color:#c8d9eb;overflow-wrap:anywhere}
+.oyon-upload-progress-track{width:100%;height:10px;border-radius:20px;background:#263e59;overflow:hidden;margin-top:5px}
+.oyon-upload-progress-fill{height:100%;width:2%;border-radius:20px;background:linear-gradient(90deg,#1687ed,#59d5ff);transition:width .25s ease}
+.oyon-upload-progress-card b{font-size:14px;color:#8bd9ff;font-variant-numeric:tabular-nums}
+@keyframes oyonUploadPulse{0%,100%{transform:scale(.96);box-shadow:0 0 0 0 rgba(58,160,255,.24)}50%{transform:scale(1.05);box-shadow:0 0 0 12px rgba(58,160,255,0)}}
+@media(prefers-reduced-motion:reduce){.oyon-upload-logo{animation:none}.oyon-upload-progress-fill{transition:none}}
+
+/* V14.0.38 — mobile Realisasi: no empty photo card, complete calendar, compact video dock. */
+body.oyon-realization-active #playbackPhotoBox{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:auto!important;left:10px!important;right:10px!important;bottom:calc(118px + env(safe-area-inset-bottom,0px))!important;width:min(300px,calc(100vw - 20px))!important;max-height:24dvh!important;overflow:hidden!important;padding:7px!important;z-index:24500!important}
+body.oyon-realization-active #playbackPhotoBox.is-visible{display:block!important;visibility:visible!important;opacity:1!important}
+body.oyon-realization-active #playbackPhotoBox #playbackPhotoImage{width:100%!important;height:clamp(72px,14dvh,112px)!important;object-fit:contain!important;background:#142438!important}
+#playbackPhotoCloseBtn{position:absolute;top:7px;right:7px;z-index:2;width:30px;height:30px;border:0;border-radius:50%;background:rgba(8,21,37,.88);color:#fff;font-size:21px;line-height:1}
+#realizationPanel{max-height:48dvh!important}
+#realizationPanel .v13-panel-body{max-height:calc(48dvh - 48px)!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important}
+body.oyon-realization-active #realizationPanel{max-height:48dvh!important}
+body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(48dvh - 48px)!important;overflow-y:auto!important}
+#realizationQuickBar{display:flex;flex-direction:column;gap:7px!important;left:10px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;max-height:16dvh!important;overflow:visible!important;padding:9px!important;z-index:24000!important}
+#realizationQuickBar .realization-play-row{display:grid!important;grid-template-columns:1fr!important;gap:0!important}
+#realizationQuickBar #quickRoutePlayBtn,#realizationQuickBar #quickRouteResetBtn{display:none!important}
+#realizationQuickBar #quickVideoDownloadBtn{display:block!important;width:100%!important;min-height:44px!important;border-radius:13px!important;background:#07965b!important;color:#fff!important;font-size:14px!important;font-weight:900!important}
+#realizationQuickBar .realization-speed-row:first-of-type{display:none!important}
+#realizationQuickBar .realization-speed-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin:0!important}
+#realizationQuickBar .realization-speed-row label{display:block!important;color:#e6f1ff!important;font-size:12px!important}
+#realizationQuickBar #quickVideoDuration{width:auto!important;max-width:55%!important;min-height:38px!important}
+#realizationQuickBar #quickRouteProgress,#realizationQuickBar #routePlaybackStatus{display:none!important}
+@media(max-width:600px){
+ body.oyon-realization-active #realizationPanel{max-height:48dvh!important}
+ #realizationPanel .v13-panel-head{min-height:42px!important}
+ #realizationPanel .v13-panel-body{max-height:calc(48dvh - 42px)!important}
+ #realizationQuickBar{max-height:15dvh!important}
+}
+
+/* V14.0.41 — compact Video Realisasi dock */
+#realizationQuickBar { gap:8px !important; }
+#realizationQuickBar .video-realization-head { display:flex;align-items:center;justify-content:space-between;gap:12px;color:#f8fbff;font-size:15px; }
+#realizationQuickBar .video-realization-head button { min-width:38px;min-height:34px;padding:4px 12px;background:#203d5d;border:1px solid #55718f;font-size:20px; }
+#realizationQuickBar .video-realization-body { display:flex;align-items:center;gap:10px; }
+#realizationQuickBar .video-realization-body > button { flex:1;min-height:46px;background:linear-gradient(135deg,#07834f,#10a66b);font-size:14px; }
+#realizationQuickBar .video-realization-body .realization-speed-row { flex:0 0 42%;gap:7px; }
+#realizationQuickBar .video-realization-body label { color:#eaf2ff;font-size:13px; }
+#realizationQuickBar .video-realization-body select { flex:1;min-width:0;padding:10px 8px;border-radius:10px;background:#10243a;color:#fff;border:1px solid #58718c;font-weight:700; }
+#realizationQuickBar.is-minimized .video-realization-body { display:none; }
+@media(max-width:600px){#realizationQuickBar{padding:9px !important;}#realizationQuickBar .video-realization-body .realization-speed-row{flex-basis:44%;}}
+
+/* V14.0.42 — map tap reveals full map by collapsing floating panels */
+#monitoringPage.monitoring-collapsed{height:auto!important;max-height:54px!important;overflow:hidden!important;}
+#monitoringPage.monitoring-collapsed .oyon-page-body{display:none!important;}
+
+/* V14.0.42 — video action and duration selector stay side-by-side */
+#realizationQuickBar .video-realization-body{
+  display:grid!important;
+  grid-template-columns:minmax(0,1.15fr) minmax(0,.95fr)!important;
+  align-items:stretch!important;
+  gap:9px!important;
+}
+#realizationQuickBar .video-realization-body>button{
+  width:100%!important;min-width:0!important;white-space:nowrap!important;
+}
+#realizationQuickBar .video-realization-body .realization-speed-row{
+  display:grid!important;
+  grid-template-columns:auto minmax(0,1fr)!important;
+  align-items:center!important;
+  min-width:0!important;gap:6px!important;
+}
+#realizationQuickBar .video-realization-body .realization-speed-row label{
+  white-space:nowrap!important;font-size:12px!important;
+}
+#realizationQuickBar .video-realization-body #quickVideoDuration{
+  width:100%!important;max-width:none!important;min-width:0!important;
+}
+
+/* V14.0.43 — ensure the video body really collapses on map tap */
+#realizationQuickBar.is-minimized .video-realization-body{display:none!important;}
+
+
+/* V14.0.45 — Monitoring calendar matches the Realisasi range calendar. */
+#monitoringPage .monitoring-calendar{
+  display:block!important;position:relative!important;max-height:none!important;overflow:visible!important;
+  padding:9px!important;border:1px solid #38536d!important;border-radius:14px!important;
+  background:linear-gradient(145deg,#10243b,#173451)!important;color:#eaf3ff!important;
+}
+#monitoringPage .monitoring-calendar .realization-calendar-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin-bottom:7px!important}
+#monitoringPage .monitoring-calendar .realization-calendar-head button{min-width:38px!important;min-height:34px!important;border:1px solid #496783!important;border-radius:9px!important;background:#294866!important;color:#fff!important;font-size:22px!important}
+#monitoringPage .monitoring-calendar .realization-calendar-head strong{color:#fff!important;font-size:14px!important}
+#monitoringPage .monitoring-calendar .realization-weekdays span{color:#b8cce0!important;font-size:11px!important;font-weight:800!important}
+#monitoringPage .monitoring-calendar .realization-calendar-day{min-height:39px!important;border:1px solid transparent!important;border-radius:10px!important;background:#1a3048!important;color:#9fb4ca!important}
+#monitoringPage .monitoring-calendar .realization-calendar-day.has-data{background:#145b50!important;border-color:#278b72!important;color:#fff!important}
+#monitoringPage .monitoring-calendar .realization-calendar-day.is-in-range{background:#244d7c!important;border-color:#3b82f6!important;color:#eaf3ff!important}
+#monitoringPage .monitoring-calendar .realization-calendar-day.is-selected{background:#2563eb!important;border-color:#60a5fa!important;color:#fff!important}
+#monitoringPage .monitoring-calendar .realization-calendar-day:disabled{opacity:.42}
+#monitoringPage .monitoring-calendar .realization-calendar-legend{color:#c4d4e5!important;font-size:10px!important}
+#monitoringPage .monitoring-calendar .realization-calendar-legend i{background:#22a06b!important}
+#monitoringPage .monitoring-calendar .realization-calendar-legend b{background:#2563eb!important}
+#monitoringApplyBtn.monitoring-apply-range{width:100%;min-height:38px;border:0;border-radius:9px;background:#087fbd;color:#fff;font-weight:800}
+#monitoringPage .monitoring-head-actions{margin-left:auto}
+#monitoringPage #monitoringMinBtn{order:3;flex:0 0 38px;min-width:38px!important;min-height:36px}
+#monitoringPage #monitoringFullMapBtn{order:1}
+#monitoringPage #monitoringBackBtn{order:2}
+@media(max-width:600px){
+ #monitoringPage .monitoring-calendar{padding:7px!important}
+ #monitoringPage .monitoring-calendar .realization-calendar-day{min-height:35px!important}
+ #monitoringPage .monitoring-head-actions{gap:5px!important}
+ #monitoringPage .oyon-page-head .monitoring-head-actions button{padding:7px 8px!important;font-size:10px!important}
+}
