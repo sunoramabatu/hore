@@ -2189,3 +2189,26 @@ body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(4
 /* V14.0.42 — map tap reveals full map by collapsing floating panels */
 #monitoringPage.monitoring-collapsed{height:auto!important;max-height:54px!important;overflow:hidden!important;}
 #monitoringPage.monitoring-collapsed .oyon-page-body{display:none!important;}
+
+/* V14.0.42 — video action and duration selector stay side-by-side */
+#realizationQuickBar .video-realization-body{
+  display:grid!important;
+  grid-template-columns:minmax(0,1.15fr) minmax(0,.95fr)!important;
+  align-items:stretch!important;
+  gap:9px!important;
+}
+#realizationQuickBar .video-realization-body>button{
+  width:100%!important;min-width:0!important;white-space:nowrap!important;
+}
+#realizationQuickBar .video-realization-body .realization-speed-row{
+  display:grid!important;
+  grid-template-columns:auto minmax(0,1fr)!important;
+  align-items:center!important;
+  min-width:0!important;gap:6px!important;
+}
+#realizationQuickBar .video-realization-body .realization-speed-row label{
+  white-space:nowrap!important;font-size:12px!important;
+}
+#realizationQuickBar .video-realization-body #quickVideoDuration{
+  width:100%!important;max-width:none!important;min-width:0!important;
+}
