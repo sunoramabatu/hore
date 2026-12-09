@@ -4459,17 +4459,18 @@ function searchRealizationCustomers(){
 }
 async function v143HideRealizationCards(){
   document.body.classList.add("oyon-realization-map-focus");
+  document.body.classList.remove("oyon-realization-marker-focus");
   document.getElementById("realizationPanel")?.classList.add("is-map-hidden");
   document.getElementById("realizationQuickBar")?.classList.add("is-map-hidden");
   document.getElementById("playbackPhotoBox")?.classList.remove("is-visible");
 }
 function v143EnterMarkerFocus(){
-  document.body.classList.add("oyon-realization-map-focus");
+  document.body.classList.add("oyon-realization-map-focus","oyon-realization-marker-focus");
   document.getElementById("realizationPanel")?.classList.add("is-map-hidden");
   document.getElementById("realizationQuickBar")?.classList.add("is-map-hidden");
 }
 function v143ExitMapFocus(){
-  document.body.classList.remove("oyon-realization-map-focus");
+  document.body.classList.remove("oyon-realization-map-focus","oyon-realization-marker-focus");
   document.getElementById("realizationPanel")?.classList.remove("is-map-hidden");
   document.getElementById("realizationQuickBar")?.classList.remove("is-map-hidden");
   document.getElementById("playbackPhotoBox")?.classList.remove("is-visible");
@@ -5102,6 +5103,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   });
   document.getElementById("quickVideoDownloadBtn")?.addEventListener("click", downloadRouteVideo);
   document.getElementById("playbackPhotoCloseBtn")?.addEventListener("click",()=>{document.getElementById("playbackPhotoBox")?.classList.remove("is-visible");});
+  document.getElementById("realizationMapRestoreBtn")?.addEventListener("click",v143ExitMapFocus);
   document.getElementById("videoCardMinimizeBtn")?.addEventListener("click",()=>{
     const card=document.getElementById("realizationQuickBar");if(!card)return;
     const collapsed=card.classList.toggle("is-minimized");
