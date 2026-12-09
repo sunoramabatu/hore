@@ -1853,8 +1853,9 @@ function renderVisibleMarkers() {
 
   markers.forEach(item => {
     let visible = true;
-    if (item.type === "DIJ" && (monitoringPageActive ? !v14MonitoringDijEligible(item) : !showDIJ)) visible = false;
-    if (item.type === "DIL" && !showDIL) visible = false;
+    if (monitoringPageActive && (item.type === "DIJ" || item.type === "DIL")) visible = false;
+    else if (item.type === "DIJ" && !showDIJ) visible = false;
+    if (item.type === "DIL" && !monitoringPageActive && !showDIL) visible = false;
     if (filterHariBacaAktif && getHariBaca(item.row) !== daftarHariBaca[indexHariBaca]) {
       visible = false;
     }
@@ -1917,11 +1918,13 @@ function applyMarkerFilter() {
     let visible = true;
 
     // FILTER JENIS MARKER
-    if (m.type === "DIJ" && (monitoringPageActive ? !v14MonitoringDijEligible(m) : !showDIJ)) {
+    if (monitoringPageActive && (m.type === "DIJ" || m.type === "DIL")) {
+      visible = false;
+    } else if (m.type === "DIJ" && !showDIJ) {
       visible = false;
     }
 
-    if (m.type === "DIL" && !showDIL) {
+    if (m.type === "DIL" && !monitoringPageActive && !showDIL) {
       visible = false;
     }
 
