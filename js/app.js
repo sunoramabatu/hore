@@ -1850,7 +1850,7 @@ function renderVisibleMarkers() {
   const showDIJ = document.getElementById("chkDIJ")?.checked ?? true;
   const showDIL = document.getElementById("chkDIL")?.checked ?? true;
   const monitoringPageActive = document.body.classList.contains("oyon-monitoring-active");
-  const monitoringShowDIJ = !monitoringPageActive || document.getElementById("monitorShowDIJ")?.checked === true;
+  const monitoringShowDIJ = !monitoringPageActive || v14MonitoringDijEligible(item);
 
   markers.forEach(item => {
     let visible = true;
@@ -1906,7 +1906,7 @@ function applyMarkerFilter() {
   const showDIL =
     document.getElementById("chkDIL")?.checked ?? true;
   const monitoringPageActive = document.body.classList.contains("oyon-monitoring-active");
-  const monitoringShowDIJ = !monitoringPageActive || document.getElementById("monitorShowDIJ")?.checked === true;
+  const monitoringShowDIJ = !monitoringPageActive || v14MonitoringDijEligible(item);
 
   const hariAktif =
     filterHariBacaAktif
@@ -4222,6 +4222,18 @@ function v14RenderMonitoringMarkers(){
   v14SetMonitoringDijVisibility();
 }
 
+function v14MonitoringDijEligible(markerItem){
+  if(document.getElementById("monitorShowDIJ")?.checked===false)return false;
+  const id=String(getMappedValue(markerItem?.row||{},"IDPEL")||markerItem?.row?.IDPEL||"");
+  if(!id)return false;
+  const range=v14MonitoringDateRange(),filter=v14AppliedDistanceFilter;
+  return v131AllCompletedRecords().some(record=>{
+    if(record.dayKey<range.start||record.dayKey>range.end)return false;
+    const item=v14CompareRecord(record);
+    const recordId=String(getMappedValue(item.row||{},"IDPEL")||item.row?.IDPEL||"");
+    return recordId===id&&(filter==="ALL"||v14DistanceBucket(item.distance)===filter)&&(!filterHariBacaAktif||getHariBaca(item.row||{})===daftarHariBaca[indexHariBaca]);
+  });
+}
 function v14SetMonitoringDijVisibility(){
   const visible=document.getElementById("monitorShowDIJ")?.checked!==false;
   const filter=v14AppliedDistanceFilter,range=v14MonitoringDateRange();
