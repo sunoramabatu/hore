@@ -4301,7 +4301,8 @@ function closeMonitoringPage(){
   if(typeof closeDetail==="function")closeDetail();
   if(v14MonitoringCompareLayer){map.removeLayer(v14MonitoringCompareLayer);v14MonitoringCompareLayer=null;}
   v14MonitoringCompareActive=false;
-  if(v14MonitoringActualLayer){map.removeLayer(v14MonitoringActualLayer);v14MonitoringActualLayer=null;}\n  if(v14MonitoringDijLayer){map.removeLayer(v14MonitoringDijLayer);v14MonitoringDijLayer=null;}
+  if(v14MonitoringActualLayer){map.removeLayer(v14MonitoringActualLayer);v14MonitoringActualLayer=null;}
+  if(v14MonitoringDijLayer){map.removeLayer(v14MonitoringDijLayer);v14MonitoringDijLayer=null;}
   if(v14MonitoringPreviousState){filterHariBacaAktif=v14MonitoringPreviousState.filterHariBacaAktif;indexHariBaca=v14MonitoringPreviousState.indexHariBaca;showOrderNumbers=v14MonitoringPreviousState.showOrderNumbers;v14MonitoringPreviousState=null;}
   const photo=document.getElementById("playbackPhotoBox");if(photo)photo.classList.remove("is-visible");
   const data=document.getElementById("playbackPhotoData");if(data){data.hidden=true;data.textContent="";}
