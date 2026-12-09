@@ -1,4 +1,4 @@
-window.OYONID_BUILD = "V14.0.50-PHOTO-QUALITY-PWA-INSTALL";
+window.OYONID_BUILD = "V14.0.51-PHOTO-LIGHTBOX";
 console.info("[OYONID]", window.OYONID_BUILD);
 window.onerror = function (msg, src, line, col, err) {
   alert("JS ERROR:\n" + msg + "\nLine: " + line);
@@ -5265,3 +5265,38 @@ window.addEventListener("load",()=>{
   });
   $("storageAuditBtn")?.addEventListener("click",()=>oyonStorageAudit());
 });
+
+
+/* V14.0.51 — Full-screen customer photo viewer for Monitoring and Realisasi. */
+(function initOyonPhotoLightbox(){
+  function ensureViewer(){
+    let modal=document.getElementById("oyonPhotoLightbox");
+    if(modal)return modal;
+    modal=document.createElement("div");
+    modal.id="oyonPhotoLightbox";
+    modal.innerHTML='<button type="button" class="oyon-photo-lightbox-close" aria-label="Tutup foto">×</button><div class="oyon-photo-lightbox-stage"><img alt="Foto pelanggan ukuran besar"></div><div class="oyon-photo-lightbox-hint">Cubit untuk memperbesar · Geser untuk melihat detail</div>';
+    document.body.appendChild(modal);
+    const img=modal.querySelector("img");
+    const close=()=>{modal.classList.remove("is-open");img.removeAttribute("src");img.style.transform="translate(0px,0px) scale(1)";};
+    modal.querySelector("button").addEventListener("click",close);
+    modal.addEventListener("click",e=>{if(e.target===modal||e.target.classList.contains("oyon-photo-lightbox-stage"))close();});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal.classList.contains("is-open"))close();});
+    let pointers=new Map(),startDistance=0,startScale=1,scale=1,tx=0,ty=0,lastX=0,lastY=0,startTx=0,startTy=0;
+    const distance=()=>{const p=[...pointers.values()];return p.length<2?0:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);};
+    const paint=()=>{img.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`;};
+    img.addEventListener("pointerdown",e=>{img.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){startDistance=distance();startScale=scale;}else{lastX=e.clientX;lastY=e.clientY;startTx=tx;startTy=ty;}});
+    img.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2&&startDistance){scale=Math.max(1,Math.min(5,startScale*distance()/startDistance));}else if(scale>1){tx=startTx+(e.clientX-lastX);ty=startTy+(e.clientY-lastY);}paint();});
+    const end=e=>{pointers.delete(e.pointerId);if(!pointers.size){startDistance=0;if(scale<=1){scale=1;tx=0;ty=0;paint();}}else if(pointers.size===1){const p=[...pointers.values()][0];lastX=p.x;lastY=p.y;startTx=tx;startTy=ty;}};
+    img.addEventListener("pointerup",end);img.addEventListener("pointercancel",end);
+    img.addEventListener("dblclick",()=>{scale=scale>1?1:2;tx=0;ty=0;paint();});
+    modal._open=(src,alt)=>{scale=1;tx=0;ty=0;paint();img.src=src;img.alt=alt||"Foto pelanggan";modal.classList.add("is-open");};
+    return modal;
+  }
+  document.addEventListener("click",e=>{
+    const img=e.target.closest?.("#playbackPhotoImage,#detailCustomerPhotoImage,.oyon-popup-customer-photos img");
+    if(!img||!img.src||img.style.display==="none")return;
+    e.preventDefault();e.stopPropagation();
+    ensureViewer()._open(img.currentSrc||img.src,img.alt||"Foto pelanggan");
+  },true);
+  window.oyonOpenPhotoLarge=(src,alt)=>{if(src)ensureViewer()._open(src,alt);};
+})();
