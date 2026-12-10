@@ -1677,6 +1677,24 @@ function oyonRestorePhotoMetadataSnapshot(snapshot) {
     else localStorage.removeItem(key);
   });
 }
+async function oyonBlobToBackupDataUrl(blob) {
+  if (!(blob instanceof Blob)) throw new Error("Data foto bukan Blob yang valid.");
+  return await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result||""));
+    reader.onerror=()=>reject(reader.error||new Error("Gagal membaca foto untuk backup."));
+    reader.readAsDataURL(blob);
+  });
+}
+async function oyonBackupDataUrlToBlob(dataUrl) {
+  if(typeof dataUrl!=="string" || !/^data:image\\/(?:jpeg|png|webp|gif);base64,/i.test(dataUrl))
+    throw new Error("Format data foto di backup tidak valid.");
+  const response=await fetch(dataUrl);
+  const blob=await response.blob();
+  if(!(blob instanceof Blob) || !blob.size || !blob.type.startsWith("image/"))
+    throw new Error("Isi foto pada backup rusak atau kosong.");
+  return blob;
+}
 async function oyonFullBackupExport() {
   const db = await oyonOpenLocalDb();
   const rows = await new Promise((resolve,reject)=>{
@@ -1684,11 +1702,16 @@ async function oyonFullBackupExport() {
     req.onsuccess=()=>resolve(req.result||[]); req.onerror=()=>reject(req.error);
   });
   const photoRecords=await oyonReadPhotoDatabase();
+  const serializedPhotos=[];
+  for(const item of photoRecords){
+    if(!item || typeof item.key!=="string" || !(item.value instanceof Blob)) throw new Error("Ada data foto yang tidak valid; backup dibatalkan.");
+    serializedPhotos.push({key:item.key,dataUrl:await oyonBlobToBackupDataUrl(item.value),type:item.value.type||"image/jpeg",size:item.value.size});
+  }
   const payload={
-    format:"OYONID_FULL_BACKUP", schema:2, createdAt:new Date().toISOString(),
+    format:"OYONID_FULL_BACKUP", schema:3, createdAt:new Date().toISOString(),
     appVersion:window.OYONID_BUILD||"unknown",
     indexedDB:{database:OYON_LOCAL_DB_NAME,store:"kv",records:rows},
-    photos:{database:OYON_PHOTO_DB,store:"photos",records:photoRecords},
+    photos:{database:OYON_PHOTO_DB,store:"photos",encoding:"data-url-base64",records:serializedPhotos},
     photoMetadata:oyonReadPhotoMetadataSnapshot(),
     localState:{
       workingRows:Array.isArray(workingRows)?workingRows:[],
@@ -1705,13 +1728,24 @@ async function oyonFullBackupExport() {
   const url=URL.createObjectURL(blob), a=document.createElement("a");
   a.href=url; a.download=`OYONID_FULL_BACKUP_${new Date().toISOString().replace(/[:.]/g,"-")}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),3000);
-  showToast(`Backup lengkap berhasil dibuat: ${rows.length} data lokal + ${photoRecords.length} foto.`);
+  showToast(`Backup lengkap berhasil dibuat: ${rows.length} data lokal + ${serializedPhotos.length} foto.`);
 }
 async function oyonFullBackupRestore(file) {
   if(!file) return;
   const text=await file.text(), data=JSON.parse(text);
-  if(data?.format!=="OYONID_FULL_BACKUP" || ![1,2].includes(data?.schema) || !Array.isArray(data?.indexedDB?.records))
+  if(data?.format!=="OYONID_FULL_BACKUP" || ![1,2,3].includes(data?.schema) || !Array.isArray(data?.indexedDB?.records))
     throw new Error("Format backup tidak dikenali atau tidak lengkap.");
+  // Validate and decode every photo before any current data is replaced.
+  let restoredPhotoRecords=null;
+  if(data.schema>=3){
+    if(data.photos?.encoding!=="data-url-base64" || !Array.isArray(data.photos?.records))
+      throw new Error("Backup versi 3 tidak memiliki paket foto yang valid. Data saat ini tidak diubah.");
+    restoredPhotoRecords=[];
+    for(const item of data.photos.records){
+      if(!item || typeof item.key!=="string" || !item.key) throw new Error("Ada identitas foto yang tidak valid. Pemulihan dibatalkan.");
+      restoredPhotoRecords.push({key:item.key,value:await oyonBackupDataUrlToBlob(item.dataUrl)});
+    }
+  }
   const state=data.localState||{};
   if(!confirm(`Pulihkan backup tanggal ${data.createdAt||"tidak diketahui"}? Data lokal saat ini akan diganti. Pastikan Anda sudah menyimpan backup kondisi sekarang.`)) return;
   // First preserve the current database in a separate pre-restore snapshot.
@@ -1733,8 +1767,9 @@ async function oyonFullBackupRestore(file) {
     store.put({key:"preRestoreBackup",value:preRestore,updatedAt:new Date().toISOString()});
     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });
-  if(data?.photos && Array.isArray(data.photos.records)) await oyonWritePhotoDatabase(data.photos.records,true);
-  if(data?.photoMetadata) oyonRestorePhotoMetadataSnapshot(data.photoMetadata);
+  if(restoredPhotoRecords!==null) await oyonWritePhotoDatabase(restoredPhotoRecords,true);
+  // Legacy schema 1/2 backups cannot reliably contain binary photo data; preserve current photo DB and metadata.
+  if(data.schema>=3 && data?.photoMetadata) oyonRestorePhotoMetadataSnapshot(data.photoMetadata);
   workingRows=Array.isArray(state.workingRows)?state.workingRows:[];
   originalRows=Array.isArray(state.sourceRows)?state.sourceRows:[];
   completedRecords=Array.isArray(state.completedRecords)?state.completedRecords:[];
