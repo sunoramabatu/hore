@@ -4,7 +4,7 @@
 
 <head>
   <link rel="stylesheet" href="./css/app.css?v=14.0.51">
-  <title>OyonID Map V14.0.50</title>
+  <title>OYONID Map V14.0.51</title>
   <meta charset="UTF-8" />
   <link rel="manifest" href="./manifest.json"><meta name="theme-color" content="#0b2945"><meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
@@ -381,7 +381,7 @@ href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.c
   const dismiss=()=>{hide();try{sessionStorage.setItem(key,"dismissed");}catch(e){}};
   later.addEventListener("click",dismiss);close.addEventListener("click",dismiss);
   window.addEventListener("load",()=>setTimeout(show,1800));
-  if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("[OYONID] Service worker:",err)));
+  if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(err=>console.warn("[OYONID] Service worker:",err)));
 })();
 </script>
 </body>
