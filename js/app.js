@@ -1687,7 +1687,7 @@ async function oyonBlobToBackupDataUrl(blob) {
   });
 }
 async function oyonBackupDataUrlToBlob(dataUrl) {
-  if(typeof dataUrl!=="string" || !/^data:image\\/(?:jpeg|png|webp|gif);base64,/i.test(dataUrl))
+  if(typeof dataUrl!=="string" || !/^data:image\/(?:jpeg|png|webp|gif);base64,/i.test(dataUrl))
     throw new Error("Format data foto di backup tidak valid.");
   const response=await fetch(dataUrl);
   const blob=await response.blob();
