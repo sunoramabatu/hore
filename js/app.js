@@ -114,6 +114,10 @@ async function oyonRestoreLocalFirstState() {
     history = mergedHistory;
     // Segera simpan hasil gabungan sebagai snapshot kanonis di IndexedDB.
     await oyonLocalPut("history", history);
+    const savedCustomerPhotoMeta = await oyonLocalGet("customerPhotoMeta");
+    if (savedCustomerPhotoMeta && typeof savedCustomerPhotoMeta === "object") {
+      oyonCustomerPhotoMetaCache = { ...oyonCustomerPhotoMetaCache, ...savedCustomerPhotoMeta };
+    }
     const mapping = await oyonLocalGet("columnMapping");
     if (mapping && typeof mapping === "object") columnMapping = mapping;
     const formats = await oyonLocalGet("gpsNumberFormats");
@@ -1367,12 +1371,32 @@ function oyonCustomerPhotoIdentity(row) {
   return `${id}|${meter}`;
 }
 function oyonCustomerPhotoKey(identity, type) { return `customer_${type}_${identity}`; }
-function oyonCustomerPhotoMeta() {
+let oyonCustomerPhotoMetaCache = (() => {
   try { return JSON.parse(localStorage.getItem(OYON_CUSTOMER_PHOTO_META_KEY) || "{}"); }
   catch (e) { return {}; }
+})();
+function oyonCustomerPhotoMeta() {
+  return oyonCustomerPhotoMetaCache && typeof oyonCustomerPhotoMetaCache === "object"
+    ? oyonCustomerPhotoMetaCache : {};
 }
-function oyonSaveCustomerPhotoMeta(meta) {
-  localStorage.setItem(OYON_CUSTOMER_PHOTO_META_KEY, JSON.stringify(meta));
+async function oyonSaveCustomerPhotoMeta(meta) {
+  const snapshot = structuredClone(meta && typeof meta === "object" ? meta : {});
+  // Cache immediately for the current page; IndexedDB is the durable primary store.
+  oyonCustomerPhotoMetaCache = snapshot;
+  let localOk = true;
+  try { localStorage.setItem(OYON_CUSTOMER_PHOTO_META_KEY, JSON.stringify(snapshot)); }
+  catch (e) {
+    localOk = false;
+    console.warn("[OYONID] Metadata foto tidak muat di localStorage; memakai IndexedDB.", e);
+  }
+  try {
+    await oyonLocalPut("customerPhotoMeta", snapshot);
+    if (!localOk) console.info("[OYONID] Metadata foto berhasil disimpan di IndexedDB.");
+    return true;
+  } catch (e) {
+    console.error("[OYONID] Metadata foto gagal disimpan ke IndexedDB.", e);
+    throw new Error("Metadata foto gagal disimpan ke database lokal perangkat.");
+  }
 }
 function openCustomerPhotoChooser() {
   if (!window.currentDetailRow) { showToast("Pilih pelanggan terlebih dahulu."); return; }
@@ -1416,7 +1440,7 @@ async function handleCustomerPhotoFile(file) {
     const meta=oyonCustomerPhotoMeta();
     meta[key]={ identity, type:oyonPendingCustomerPhotoType, idpel:String(getMappedValue(row,"IDPEL")||row.IDPEL||""),
       meter:String(getNoMeter(row)||""), at:new Date().toISOString(), name:file.name||"Foto pelanggan" };
-    oyonSaveCustomerPhotoMeta(meta);
+    await oyonSaveCustomerPhotoMeta(meta);
     showToast(oyonPendingCustomerPhotoType === "house" ? "📸 Foto rumah pelanggan tersimpan." : "📸 Foto meter pelanggan tersimpan.");
   } catch(err) { console.error("Customer photo:",err); showToast("Foto gagal disimpan: "+(err.message||"coba lagi")); }
 }
@@ -1488,7 +1512,7 @@ async function oyonImportCustomerPhotosFromWorkbook(wb) {
           const key=oyonCustomerPhotoKey(identity,type); await v13SavePhotoBlob(key,blob);
           const meta=oyonCustomerPhotoMeta();
           meta[key]={identity,type,idpel:String(row.IDPEL||""),meter:String(row.NOMORKWH||row.NOMOR_METER||row.NOMOR_METER||""),at:String(row["WAKTU SELESAI ISO"]||row["WAKTU REALISASI ISO"]||new Date().toISOString()),name:type==="house"?"Foto Rumah (Excel)":"Foto Meter (Excel)"};
-          oyonSaveCustomerPhotoMeta(meta);
+          await oyonSaveCustomerPhotoMeta(meta);
         } catch(e) { console.warn("Foto Excel tidak dapat dipulihkan",e); }
       }
     }
