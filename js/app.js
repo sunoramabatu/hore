@@ -76,6 +76,10 @@ async function oyonRestoreLocalFirstState() {
     if (Array.isArray(saved) && saved.length) workingRows = saved;
     const source = await oyonLocalGet("sourceRows");
     if (Array.isArray(source) && source.length) originalRows = source;
+    const savedWorklistPeriod = await oyonLocalGet("activeWorklistPeriod");
+    if (typeof savedWorklistPeriod === "string" && /^\d{4}-\d{2}$/.test(savedWorklistPeriod)) {
+      activeWorklistPeriod = savedWorklistPeriod;
+    }
     const headers = await oyonLocalGet("originalHeaders");
     if (Array.isArray(headers) && headers.length) originalHeaders = headers;
     const completed = await oyonLocalGet("completedRecords");
@@ -202,7 +206,12 @@ function completionIdentity(row) {
 }
 function filterAlreadyCompletedRows(rows) {
   const doneKeys = new Set();
+  const period = String(activeWorklistPeriod || localDateTimeParts().dayKey.slice(0, 7)).slice(0, 7);
   v131AllCompletedRecords().forEach(item => {
+    // Catatan lama tetap menjadi arsip, tetapi hanya realisasi dari periode RBM
+    // aktif yang boleh mengurangi daftar pelanggan yang sedang dikerjakan.
+    const recordPeriod = String(item.worklistPeriod || item.dayKey || "").slice(0, 7);
+    if (!recordPeriod || recordPeriod !== period) return;
     const key = item.identity || completionIdentity(item.row || {});
     if (key && key !== "|") doneKeys.add(String(key).trim());
   });
@@ -341,6 +350,11 @@ function oyonSelectWorkbookSheet(sheetName) {
 
 let originalRows = [];
 let workingRows = [];
+// Periode daftar kerja aktif mengikuti bulan saat RBM diimpor, bukan seluruh arsip realisasi.
+let activeWorklistPeriod = (() => {
+  try { return String(localStorage.getItem("OYON_ACTIVE_WORKLIST_PERIOD") || localDateTimeParts().dayKey.slice(0, 7)); }
+  catch (e) { return localDateTimeParts().dayKey.slice(0, 7); }
+})();
 let originalHeaders = [];
 let gpsNumberFormats = (() => { try { return JSON.parse(localStorage.getItem("OYONID_GPS_NUMBER_FORMATS") || "{}"); } catch (e) { return {}; } })();
 let markerOrderStyle = "circle";
@@ -1634,9 +1648,12 @@ catch (storageError) { console.warn("[OYONID] Cache header kolom tidak muat di l
 oyonMirrorLocal("originalHeaders", originalHeaders);
 oyonMirrorLocal("gpsNumberFormats", gpsNumberFormats);
 
-// Sheet 1 = daftar pelanggan aktif/tersisa.
+// Sheet terpilih (default Sheet 1) adalah daftar kerja untuk periode saat ini.
 oyonSetUploadProgress("Memproses pelanggan", "Membaca daftar pelanggan dan riwayat selesai", 68);
 originalRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+activeWorklistPeriod = localDateTimeParts().dayKey.slice(0, 7);
+try { localStorage.setItem("OYON_ACTIVE_WORKLIST_PERIOD", activeWorklistPeriod); } catch (e) {}
+oyonMirrorLocal("activeWorklistPeriod", activeWorklistPeriod);
 oyonMirrorLocal("sourceRows", originalRows);
 
 // Sheet 2 = daftar realisasi yang sudah selesai. Jangan hanya membaca sheet pertama.
@@ -1656,10 +1673,13 @@ if (importedCompletedRows.length) {
     const dateText = row["TANGGAL SELESAI"] || row["TANGGAL REALISASI"] || "";
     const timeText = row["JAM SELESAI"] || row["JAM REALISASI"] || "";
     const parsedInfo = v13ParseExcelCompletionDate(dateText,timeText,iso);
-    const dayKey = parsedInfo?.dayKey || localDateTimeParts(importedAt).dayKey;
-    const completionId = String(row.completionId || `sheet2_${identity}_${dayKey}`);
+    // Jangan menganggap baris Sheet 2 tanpa tanggal sebagai realisasi periode aktif.
+    // Catatan tanpa tanggal tetap diimpor sebagai arsip, tetapi tidak mengurangi RBM.
+    const dayKey = parsedInfo?.dayKey || "";
+    const worklistPeriod = parsedInfo?.dayKey ? parsedInfo.dayKey.slice(0, 7) : "unknown";
+    const completionId = String(row.completionId || `sheet2_${identity}_${dayKey || "undated"}`);
     const importedRecord = {
-      completionId, identity, dayKey, row: structuredClone(row),
+      completionId, identity, dayKey, worklistPeriod, row: structuredClone(row),
       completedAt: parsedInfo?.iso || "",
       date: String(dateText || ""), time: String(timeText || ""),
       actualLat: row["LAT REALISASI"] ?? row.actualLat ?? "",
@@ -1668,7 +1688,7 @@ if (importedCompletedRows.length) {
       gpsError: row["CATATAN GPS"] || "", status: "Selesai"
     };
     // Replace a prior imported/local copy for this customer so an old, wrong date cannot survive re-upload.
-    const existingIndex = completedRecords.findIndex(item => item.identity === identity);
+    const existingIndex = completedRecords.findIndex(item => item.identity === identity && String(item.dayKey || "") === dayKey);
     if(existingIndex>=0) completedRecords[existingIndex] = {...completedRecords[existingIndex],...importedRecord};
     else completedRecords.push(importedRecord);
   });
@@ -1685,7 +1705,7 @@ workingRows = filterAlreadyCompletedRows(structuredClone(originalRows));
 
     const diag = window.OYONID_MARKER_DIAGNOSTIC || { totalRows: workingRows.length, dijCreated: 0, dijInvalid: workingRows.length, backupCreated: 0 };
     const localMatchedDoneCount = Math.max(0, originalRows.length - workingRows.length);
-    const alreadyDoneCount = Math.max(importedCompletedRows.length, localMatchedDoneCount);
+    const alreadyDoneCount = localMatchedDoneCount;
     if (statusText) {
       moveOyonOverlayOutsideMenu(statusText);
       const sheet2Info = completedSheetName
@@ -3159,8 +3179,8 @@ async function markDone(idpel) {
   } else {
     completionId = `done_${now.getTime()}_${Math.random().toString(36).slice(2, 8)}`;
     completedRecords.push({
-      completionId, identity, dayKey, row: structuredClone(found),
-      completedAt: now.toISOString(), date: dt.date, time: dt.time,
+      completionId, identity, dayKey, worklistPeriod: activeWorklistPeriod,
+      row: structuredClone(found), completedAt: now.toISOString(), date: dt.date, time: dt.time,
       actualLat, actualLon, gpsAccuracy, gpsError, status: "Selesai"
     });
   }
@@ -3176,7 +3196,8 @@ async function markDone(idpel) {
   }
 
   history.push({ row: structuredClone(found), time: dt.time, date: dt.date, completionId,
-    completedAt: now.toISOString(), actualLat, actualLon, gpsAccuracy, gpsError, dayKey });
+    completedAt: now.toISOString(), actualLat, actualLon, gpsAccuracy, gpsError, dayKey,
+    worklistPeriod: activeWorklistPeriod });
   if (!(await persistHistoryRecords())) {
     history = history.filter(item => item.completionId !== completionId);
     if (alreadyToday && previousCompletedSnapshot) {
@@ -3455,7 +3476,7 @@ function v131AllCompletedRecords() {
     const dayKey = h.dayKey || (h.completedAt ? localDateTimeParts(new Date(h.completedAt)).dayKey : localDateTimeParts().dayKey);
     append({
       completionId: h.completionId || `legacy_${dayKey}_${identity}_${index}`,
-      identity, dayKey, row: structuredClone(row), completedAt: h.completedAt || "",
+      identity, dayKey, worklistPeriod: h.worklistPeriod || "", row: structuredClone(row), completedAt: h.completedAt || "",
       date: h.date || "", time: h.time || "", actualLat: h.actualLat ?? "",
       actualLon: h.actualLon ?? "", gpsAccuracy: h.gpsAccuracy ?? "",
       gpsError: h.gpsError || "Riwayat lama: GPS realisasi tidak tersedia", status: "Selesai"
