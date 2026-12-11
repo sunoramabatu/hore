@@ -5025,15 +5025,45 @@ function downloadRouteBackup() {
 
 async function oyonLoadPlaybackPhotosForVideo(dateRange) {
   const range=typeof dateRange==="string"?{start:dateRange,end:dateRange}:dateRange;
-  const metas=v13PlaybackPhotoMetadata().filter(p=>p.dayKey>=range.start&&p.dayKey<=range.end);
-  const loaded=[];
-  for(const meta of metas){
+  const loaded=[],loadedIds=new Set();
+  const addBlob=async(meta,blob)=>{
+    if(!blob||loadedIds.has(meta.id))return;
+    const url=URL.createObjectURL(blob),img=new Image();
     try{
-      const blob=await v13LoadPlaybackPhotoBlob(meta); if(!blob)continue;
-      const url=URL.createObjectURL(blob), img=new Image();
       await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});
-      loaded.push({...meta,img,url});
-    }catch(e){console.warn("Photo video skipped",meta.id,e);}
+      loaded.push({...meta,img,url});loadedIds.add(meta.id);
+    }catch(error){URL.revokeObjectURL(url);throw error;}
+  };
+
+  // Customer photos are fetched directly by the same stable IDPEL+meter key
+  // used by the Detail Pelanggan screen. Do not rely on photo metadata choosing
+  // the correct completion date: one customer may appear in several workbooks/days.
+  const completed=typeof v131AllCompletedRecords==="function"?v131AllCompletedRecords():[];
+  const selected=completed.filter(item=>item.dayKey>=range.start&&item.dayKey<=range.end&&v13ValidActual(item));
+  for(const item of selected){
+    const row=item.row||{};
+    const identity=String(item.identity||oyonCustomerPhotoIdentity(row)||"").trim();
+    if(!identity||identity==="|")continue;
+    const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);
+    const base={dayKey:item.dayKey,at:item.completedAt||"",lat,lon,identity};
+    for(const [type,label] of [["house","Foto Rumah"],["meter","Foto Meteran"]]){
+      const id=oyonCustomerPhotoKey(identity,type);
+      if(loadedIds.has(id))continue;
+      try{
+        const blob=await v13GetPhotoBlob(id);
+        if(blob)await addBlob({id,...base,type:label,name:label},blob);
+      }catch(error){console.warn("[OYONID] Foto pelanggan tidak dapat dimuat untuk video:",id,error);}
+    }
+  }
+
+  // Keep location photos and legacy/workbook-embedded photos as a fallback.
+  const metas=v13PlaybackPhotoMetadata().filter(p=>p.dayKey>=range.start&&p.dayKey<=range.end);
+  for(const meta of metas){
+    if(loadedIds.has(meta.id))continue;
+    try{
+      const blob=await v13LoadPlaybackPhotoBlob(meta);
+      if(blob)await addBlob(meta,blob);
+    }catch(error){console.warn("Photo video skipped",meta.id,error);}
   }
   return loaded;
 }
