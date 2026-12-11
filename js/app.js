@@ -5197,9 +5197,30 @@ async function downloadRouteVideo() {
       if(point.point?.kind!=="customer")return;
       const key=point.point.identity||point.point.completionId||`${point.lat},${point.lon},${point.time}`;
       if(!reached.has(key))reached.add(key);
-      activeCustomer=completedRows.find(item=>(item.identity||completionIdentity(item.row||{}))===point.point.identity) || activeCustomer;
-      const photo=oyonNearestPlaybackPhoto(point.point,photoAssets);
-      if(photo&&photo.id!==photoNow?.id){photoNow=photo;photoImage=photo.img;}
+      // Some legacy GPS customer points have no identity field. Resolve them against
+      // the completed ledger by GPS location so the video still gets the customer
+      // card and can bind the correct photo.
+      let matched=completedRows.find(item=>(item.identity||completionIdentity(item.row||{}))===point.point.identity);
+      if(!matched){
+        let nearest=null,nearestMeters=Infinity;
+        for(const item of completedRows){
+          const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);
+          if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+          const meters=v13Distance({lat:Number(point.lat),lon:Number(point.lon)},{lat,lon});
+          if(Number.isFinite(meters)&&meters<=250&&meters<nearestMeters){nearest=item;nearestMeters=meters;}
+        }
+        matched=nearest;
+      }
+      if(matched){
+        activeCustomer=matched;
+        const identity=matched.identity||completionIdentity(matched.row||{});
+        const enrichedPoint={...point.point,identity,dayKey:point.point.dayKey||matched.dayKey};
+        const photo=oyonNearestPlaybackPhoto(enrichedPoint,photoAssets);
+        if(photo&&photo.id!==photoNow?.id){photoNow=photo;photoImage=photo.img;}
+      }else{
+        const photo=oyonNearestPlaybackPhoto(point.point,photoAssets);
+        if(photo&&photo.id!==photoNow?.id){photoNow=photo;photoImage=photo.img;}
+      }
     };
     markCustomer(world[0]);
     let currentAngle=0;
