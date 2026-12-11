@@ -80,6 +80,25 @@ async function oyonRestoreLocalFirstState() {
     if (Array.isArray(headers) && headers.length) originalHeaders = headers;
     const completed = await oyonLocalGet("completedRecords");
     if (Array.isArray(completed) && (completed.length || !completedRecords.length)) completedRecords = completed;
+    const savedHistory = await oyonLocalGet("history");
+    if (Array.isArray(savedHistory)) {
+      history = savedHistory;
+    } else if (Array.isArray(completedRecords) && completedRecords.length && (!Array.isArray(history) || !history.length)) {
+      // Recover visible history from the durable completion ledger when legacy localStorage is full/missing.
+      history = completedRecords.map(item => ({
+        row: structuredClone(item.row || {}),
+        time: item.time || localDateTimeParts(item.completedAt ? new Date(item.completedAt) : new Date()).time,
+        date: item.date || "",
+        completionId: item.completionId || "",
+        completedAt: item.completedAt || "",
+        actualLat: item.actualLat ?? "",
+        actualLon: item.actualLon ?? "",
+        gpsAccuracy: item.gpsAccuracy ?? "",
+        gpsError: item.gpsError || "",
+        dayKey: item.dayKey || ""
+      }));
+      await oyonLocalPut("history", history);
+    }
     const mapping = await oyonLocalGet("columnMapping");
     if (mapping && typeof mapping === "object") columnMapping = mapping;
     const formats = await oyonLocalGet("gpsNumberFormats");
@@ -112,9 +131,33 @@ let userLatLng = null;
 let routingControl = null;
 let petugasMarker = null;
 
-let history = JSON.parse(
-  localStorage.getItem("oyon_history") || "[]"
-);
+let history = (() => {
+  try {
+    const value = JSON.parse(localStorage.getItem("oyon_history") || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch (e) {
+    console.warn("[OYONID] Riwayat localStorage tidak dapat dibaca; akan dipulihkan dari IndexedDB.", e);
+    return [];
+  }
+})();
+async function persistHistoryRecords() {
+  const snapshot = structuredClone(Array.isArray(history) ? history : []);
+  let localOk = true;
+  try { localStorage.setItem("oyon_history", JSON.stringify(snapshot)); }
+  catch (e) {
+    localOk = false;
+    console.warn("[OYONID] localStorage penuh; riwayat disimpan ke IndexedDB.", e);
+  }
+  try {
+    await oyonLocalPut("history", snapshot);
+    if (!localOk) showToast("⚠️ Riwayat tersimpan di database lokal perangkat (IndexedDB).");
+    return true;
+  } catch (e) {
+    console.error("[OYONID] Gagal menyimpan riwayat ke IndexedDB.", e);
+    showToast("⚠️ Riwayat belum aman tersimpan. Jangan tutup halaman dan jangan lanjutkan pekerjaan dulu.");
+    return false;
+  }
+}
 // Catatan realisasi kumulatif: tidak direset harian seperti panel Riwayat.
 const COMPLETED_STORAGE_KEY = "oyon_completed_records_v1";
 let completedRecords = (() => {
@@ -3080,7 +3123,17 @@ async function markDone(idpel) {
 
   history.push({ row: structuredClone(found), time: dt.time, date: dt.date, completionId,
     completedAt: now.toISOString(), actualLat, actualLon, gpsAccuracy, gpsError, dayKey });
-  localStorage.setItem("oyon_history", JSON.stringify(history));
+  if (!(await persistHistoryRecords())) {
+    history = history.filter(item => item.completionId !== completionId);
+    if (alreadyToday && previousCompletedSnapshot) {
+      const pos = completedRecords.findIndex(item => item.completionId === completionId);
+      if (pos >= 0) completedRecords[pos] = previousCompletedSnapshot;
+    } else {
+      completedRecords = completedRecords.filter(item => item.completionId !== completionId);
+    }
+    persistCompletedRecords();
+    return;
+  }
   // Hapus hanya baris yang dipilih, bukan semua pelanggan yang kebetulan punya IDPEL sama.
   workingRows = workingRows.filter(r => r !== found);
   saveState();
@@ -3134,7 +3187,7 @@ function renderHistory() {
 }
 
 
-function undoHistory(index) {
+async function undoHistory(index) {
   const item = history[index];
   if (!item) return;
 
@@ -3154,9 +3207,14 @@ function undoHistory(index) {
     completedRecords = completedRecords.filter(rec => rec.completionId !== item.completionId);
     persistCompletedRecords();
   }
-  // hapus dari history
+  // Hapus catatan hanya setelah perubahan riwayat berhasil dicadangkan.
   history.splice(index, 1);
-  localStorage.setItem("oyon_history", JSON.stringify(history));
+  if (!(await persistHistoryRecords())) {
+    history.splice(index, 0, item);
+    workingRows = workingRows.filter(row => completionIdentity(row) !== completionIdentity(item.row || {}));
+    saveState();
+    return;
+  }
 
   // 🔥 REBUILD DULU (INI KUNCI)
   buildMarkers();
