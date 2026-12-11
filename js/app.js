@@ -1276,16 +1276,16 @@ function v13PlaybackPhotoMetadata() {
     : v13CompletedForDate();
   Object.entries(customerMeta||{}).forEach(([key,meta])=>{
     const photoId = String(meta.identity || "").trim();
-    const photoIdpel = String(meta.idpel || "").trim().replace(/\\D/g, "");
-    const photoMeter = String(meta.meter || "").trim().replace(/\\D/g, "");
+    const photoIdpel = String(meta.idpel || "").trim().replace(/\D/g, "");
+    const photoMeter = String(meta.meter || "").trim().replace(/\D/g, "");
     // Cari berdasarkan identitas gabungan dahulu, lalu fallback ke IDPEL/nomor meter
     // yang disimpan bersama metadata foto. Ini mengatasi perbedaan format kolom Excel.
     const candidates = completed.filter(item => {
       const row = item.row || {};
       const itemIdentity = String(item.identity || oyonCustomerPhotoIdentity(row) || "").trim();
       if (photoId && photoId !== "|" && itemIdentity === photoId) return true;
-      const rowIdpel = String(getMappedValue(row, "IDPEL") || row.IDPEL || "").trim().replace(/\\D/g, "");
-      const rowMeter = String(getNoMeter(row) || row.NOMORKWH || row.NOMOR_METER || "").trim().replace(/\\D/g, "");
+      const rowIdpel = String(getMappedValue(row, "IDPEL") || row.IDPEL || "").trim().replace(/\D/g, "");
+      const rowMeter = String(getNoMeter(row) || row.NOMORKWH || row.NOMOR_METER || "").trim().replace(/\D/g, "");
       if (photoIdpel && rowIdpel && photoIdpel === rowIdpel) return true;
       return !!(photoMeter && rowMeter && photoMeter === rowMeter);
     });
