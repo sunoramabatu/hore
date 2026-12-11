@@ -1275,14 +1275,29 @@ function v13PlaybackPhotoMetadata() {
     ? v131AllCompletedRecords()
     : v13CompletedForDate();
   Object.entries(customerMeta||{}).forEach(([key,meta])=>{
-    const match=completed.find(item=>item.identity===meta.identity ||
-      (item.row && oyonCustomerPhotoIdentity(item.row)===meta.identity));
-    if(!match || !v13ValidActual(match))return;
+    const photoId = String(meta.identity || "").trim();
+    const photoIdpel = String(meta.idpel || "").trim().replace(/\\D/g, "");
+    const photoMeter = String(meta.meter || "").trim().replace(/\\D/g, "");
+    // Cari berdasarkan identitas gabungan dahulu, lalu fallback ke IDPEL/nomor meter
+    // yang disimpan bersama metadata foto. Ini mengatasi perbedaan format kolom Excel.
+    const candidates = completed.filter(item => {
+      const row = item.row || {};
+      const itemIdentity = String(item.identity || oyonCustomerPhotoIdentity(row) || "").trim();
+      if (photoId && photoId !== "|" && itemIdentity === photoId) return true;
+      const rowIdpel = String(getMappedValue(row, "IDPEL") || row.IDPEL || "").trim().replace(/\\D/g, "");
+      const rowMeter = String(getNoMeter(row) || row.NOMORKWH || row.NOMOR_METER || "").trim().replace(/\\D/g, "");
+      if (photoIdpel && rowIdpel && photoIdpel === rowIdpel) return true;
+      return !!(photoMeter && rowMeter && photoMeter === rowMeter);
+    });
+    const match = candidates.find(item => v13ValidActual(item));
+    if(!match)return;
+    const row = match.row || {};
+    const identity = String(match.identity || oyonCustomerPhotoIdentity(row) || photoId).trim();
     result.push({
       id:key,dayKey:match.dayKey,at:match.completedAt||meta.at||"",
       lat:parseCoordinate(match.actualLat),lon:parseCoordinate(match.actualLon),
       accuracy:match.gpsAccuracy||"",type:meta.type==="meter"?"Foto Meteran":"Foto Rumah",
-      name:meta.name||"Foto pelanggan",identity:meta.identity
+      name:meta.name||"Foto pelanggan",identity
     });
   });
   // The Excel data-URL is the authoritative fallback. It works even when IndexedDB metadata
