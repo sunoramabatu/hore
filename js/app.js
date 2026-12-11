@@ -2733,7 +2733,7 @@ function openDetail(r){
           : ``
       }
       ${!isDIL ? `<button class="btn-customer-photo" type="button" onclick="openCustomerPhotoChooser()">📷 Foto</button>` : ``}
-      <button class="btn-done" onclick="markDone('${r.IDPEL}')">✅ Selesai</button>
+      <button class="btn-done" onclick="markDone()">✅ Selesai</button>
     </div>
   </div>
 `;
@@ -3001,12 +3001,21 @@ async function markDone(idpel) {
     if (cb) cb.checked = false;
     exitCompareMode();
   }
-  idpel = String(idpel);
   const selectedRow = window.currentDetailRow;
-  const found = selectedRow && workingRows.includes(selectedRow) && String(getMappedValue(selectedRow, "IDPEL") || selectedRow.IDPEL) === idpel
-    ? selectedRow
-    : workingRows.find(r => String(getMappedValue(r, "IDPEL") || r.IDPEL) === idpel);
-  if (!found) { showToast("Pelanggan tidak ditemukan di daftar tersisa."); return; }
+  const selectedIdpel = String(selectedRow ? (getMappedValue(selectedRow, "IDPEL") || selectedRow.IDPEL || "") : "").trim();
+  const requestedIdpel = String(idpel || selectedIdpel).trim();
+  const selectedIdentity = selectedRow ? completionIdentity(selectedRow) : "";
+  // Utamakan baris yang benar-benar dibuka. Identitas IDPEL+meter menjaga pelanggan
+  // yang dipilih tetap tepat walaupun marker menyimpan object dari snapshot lama.
+  let found = selectedRow && workingRows.includes(selectedRow) &&
+    (!requestedIdpel || selectedIdpel === requestedIdpel) ? selectedRow : null;
+  if (!found && selectedIdentity && selectedIdentity !== "|") {
+    found = workingRows.find(row => completionIdentity(row) === selectedIdentity) || null;
+  }
+  if (!found && requestedIdpel) {
+    found = workingRows.find(row => String(getMappedValue(row, "IDPEL") || row.IDPEL || "").trim() === requestedIdpel) || null;
+  }
+  if (!found) { showToast("Pelanggan tidak ditemukan di daftar tersisa. Periksa kembali daftar kerja sebelum mencoba lagi."); return; }
 
   // Ambil GPS aktual saat pekerjaan selesai. Jika izin/lokasi gagal, minta konfirmasi sebelum simpan tanpa GPS.
   let actualLat = "", actualLon = "", gpsAccuracy = "", gpsError = "";
