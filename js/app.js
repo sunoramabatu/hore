@@ -81,11 +81,12 @@ async function oyonRestoreLocalFirstState() {
     const completed = await oyonLocalGet("completedRecords");
     if (Array.isArray(completed) && (completed.length || !completedRecords.length)) completedRecords = completed;
     const savedHistory = await oyonLocalGet("history");
-    if (Array.isArray(savedHistory)) {
-      history = savedHistory;
-    } else if (Array.isArray(completedRecords) && completedRecords.length && (!Array.isArray(history) || !history.length)) {
-      // Recover visible history from the durable completion ledger when legacy localStorage is full/missing.
-      history = completedRecords.map(item => ({
+    // Gabungkan semua sumber riwayat. Snapshot IndexedDB yang kosong/tua tidak boleh
+    // menimpa riwayat localStorage yang masih berisi catatan lapangan.
+    const historyCandidates = [
+      ...(Array.isArray(history) ? history : []),
+      ...(Array.isArray(savedHistory) ? savedHistory : []),
+      ...(Array.isArray(completedRecords) ? completedRecords.map(item => ({
         row: structuredClone(item.row || {}),
         time: item.time || localDateTimeParts(item.completedAt ? new Date(item.completedAt) : new Date()).time,
         date: item.date || "",
@@ -96,9 +97,23 @@ async function oyonRestoreLocalFirstState() {
         gpsAccuracy: item.gpsAccuracy ?? "",
         gpsError: item.gpsError || "",
         dayKey: item.dayKey || ""
-      }));
-      await oyonLocalPut("history", history);
+      })) : [])
+    ];
+    const mergedHistory = [];
+    const seenHistory = new Set();
+    for (const item of historyCandidates) {
+      const row = item?.row || item || {};
+      const dayKey = item?.dayKey || (item?.completedAt ? localDateTimeParts(new Date(item.completedAt)).dayKey : "");
+      const identity = completionIdentity(row);
+      const time = String(item?.time || "");
+      const key = item?.completionId ? "id:" + item.completionId : (identity && identity !== "|" ? identity + "|" + dayKey + "|" + time : "");
+      if (key && seenHistory.has(key)) continue;
+      if (key) seenHistory.add(key);
+      mergedHistory.push({ ...item, row: structuredClone(row), dayKey });
     }
+    history = mergedHistory;
+    // Segera simpan hasil gabungan sebagai snapshot kanonis di IndexedDB.
+    await oyonLocalPut("history", history);
     const mapping = await oyonLocalGet("columnMapping");
     if (mapping && typeof mapping === "object") columnMapping = mapping;
     const formats = await oyonLocalGet("gpsNumberFormats");
