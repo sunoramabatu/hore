@@ -3084,12 +3084,23 @@ async function markDone(idpel) {
   // Hapus hanya baris yang dipilih, bukan semua pelanggan yang kebetulan punya IDPEL sama.
   workingRows = workingRows.filter(r => r !== found);
   saveState();
+  // Hapus marker berdasarkan identitas pelanggan, bukan referensi object.
+  // Baris marker bisa berasal dari snapshot lama sementara found didapat dari pencocokan identitas.
+  const completedIdentity = completionIdentity(found);
   markers = markers.filter(obj => {
-    if (obj.row === found) {
-      if (map.hasLayer(obj.marker)) clusterGroup.removeLayer(obj.marker);
+    const sameCustomer = obj.row === found ||
+      (completedIdentity && completedIdentity !== "|" && completionIdentity(obj.row || {}) === completedIdentity);
+    if (sameCustomer) {
+      if (obj.marker && clusterGroup.hasLayer(obj.marker)) clusterGroup.removeLayer(obj.marker);
+      else if (obj.marker && map.hasLayer(obj.marker)) map.removeLayer(obj.marker);
       return false;
     }
     return true;
+  });
+  searchIndex = (searchIndex || []).filter(item => {
+    const sameCustomer = item.row === found ||
+      (completedIdentity && completedIdentity !== "|" && completionIdentity(item.row || {}) === completedIdentity);
+    return !sameCustomer;
   });
   renderHistory();
   closeDetail();
@@ -3119,7 +3130,7 @@ function renderHistory() {
   const rows=(history||[]).map((item,originalIndex)=>({item,originalIndex})).filter(x=>(x.item.dayKey||(x.item.completedAt?localDateTimeParts(new Date(x.item.completedAt)).dayKey:""))===selected).sort((a,b)=>historySortTimestamp(b.item)-historySortTimestamp(a.item));
   const count=document.getElementById("historyDayCount");if(count)count.textContent=`${rows.length} pelanggan selesai`;
   if(!rows.length){el.innerHTML='<div style="padding:12px;color:#64748b;text-align:center">📭 Belum ada pelanggan selesai pada tanggal ini</div>';return;}
-  el.innerHTML=rows.map(({item,originalIndex})=>`<div style="border-bottom:1px solid #e5e7eb;padding:9px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div><strong>${String(item.row?.NAMA||"-").replace(/[<>]/g,"")}</strong><br>IDPEL: ${String(item.row?.IDPEL||"-").replace(/[<>]/g,"")}<br>NOMET: ${String(getNoMeter(item.row)||"-").replace(/[<>]/g,"")}<br><small>${String(item.time||"-")}</small></div><button onclick="undoHistory(${originalIndex})" style="background:#2563eb;color:white;border:0;padding:7px 10px;border-radius:8px;font-size:12px">Undo</button></div>`).join("");
+  el.innerHTML=rows.map(({item,originalIndex})=>`<div style="border-bottom:1px solid #e5e7eb;padding:9px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div><strong>${String(item.row?.NAMA||"-").replace(/[<>]/g,"")}</strong><br>IDPEL: ${String(getMappedValue(item.row||{}, "IDPEL") || item.row?.IDPEL || "-").replace(/[<>]/g,"")}<br>NOMET: ${String(getNoMeter(item.row)||"-").replace(/[<>]/g,"")}<br><small>${String(item.time||"-")}</small></div><button onclick="undoHistory(${originalIndex})" style="background:#2563eb;color:white;border:0;padding:7px 10px;border-radius:8px;font-size:12px">Undo</button></div>`).join("");
 }
 
 
