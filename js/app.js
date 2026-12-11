@@ -5209,33 +5209,36 @@ async function downloadRouteVideo() {
     };
     let previous=world[0];
     const markCustomer=point=>{
-      if(point.point?.kind!=="customer")return;
-      const key=point.point.identity||point.point.completionId||`${point.lat},${point.lon},${point.time}`;
-      if(!reached.has(key))reached.add(key);
-      // Some legacy GPS customer points have no identity field. Resolve them against
-      // the completed ledger by GPS location so the video still gets the customer
-      // card and can bind the correct photo.
-      let matched=completedRows.find(item=>(item.identity||completionIdentity(item.row||{}))===point.point.identity);
+      // GPS route sessions commonly contain only "track" points. Do not require
+      // kind==="customer": associate nearby track points with the completed-customer
+      // ledger so the video can show the customer's photo when the route reaches them.
+      const routePoint=point.point||{};
+      let matched=null;
+      if(routePoint.kind==="customer" && routePoint.identity){
+        matched=completedRows.find(item=>(item.identity||completionIdentity(item.row||{}))===routePoint.identity)||null;
+      }
       if(!matched){
         let nearest=null,nearestMeters=Infinity;
+        const routeTime=Number(point.time||new Date(routePoint.at||"").getTime());
         for(const item of completedRows){
           const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);
           if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+          if(routePoint.dayKey && item.dayKey && routePoint.dayKey!==item.dayKey)continue;
+          const completedTime=new Date(item.completedAt||"").getTime();
+          if(Number.isFinite(routeTime)&&Number.isFinite(completedTime)&&Math.abs(routeTime-completedTime)>45*60*1000)continue;
           const meters=v13Distance({lat:Number(point.lat),lon:Number(point.lon)},{lat,lon});
-          if(Number.isFinite(meters)&&meters<=250&&meters<nearestMeters){nearest=item;nearestMeters=meters;}
+          if(Number.isFinite(meters)&&meters<=100&&meters<nearestMeters){nearest=item;nearestMeters=meters;}
         }
         matched=nearest;
       }
-      if(matched){
-        activeCustomer=matched;
-        const identity=matched.identity||completionIdentity(matched.row||{});
-        const enrichedPoint={...point.point,identity,dayKey:point.point.dayKey||matched.dayKey};
-        const photo=oyonNearestPlaybackPhoto(enrichedPoint,photoAssets);
-        if(photo&&photo.id!==photoNow?.id){photoNow=photo;photoImage=photo.img;}
-      }else{
-        const photo=oyonNearestPlaybackPhoto(point.point,photoAssets);
-        if(photo&&photo.id!==photoNow?.id){photoNow=photo;photoImage=photo.img;}
-      }
+      if(!matched)return;
+      const identity=matched.identity||completionIdentity(matched.row||{});
+      const key=identity||matched.completionId||`${point.lat},${point.lon},${point.time}`;
+      if(!reached.has(key))reached.add(key);
+      activeCustomer=matched;
+      const enrichedPoint={...routePoint,identity,dayKey:routePoint.dayKey||matched.dayKey};
+      const photo=oyonNearestPlaybackPhoto(enrichedPoint,photoAssets);
+      if(photo&&photo.id!==photoNow?.id){photoNow=photo;photoImage=photo.img;}
     };
     markCustomer(world[0]);
     let currentAngle=0;
