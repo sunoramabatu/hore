@@ -4859,12 +4859,13 @@ async function v142ShowPlaybackCustomerCard(item){
     const info=document.createElement("div");
     info.textContent=name+" · IDPEL "+id+" · Meter "+meter;
     info.style.cssText="font-weight:700;margin-bottom:8px";
+    // Tiga aksi dibuat satu baris agar tombol Sembunyikan tidak terdorong ke bawah dan tertutup panel Video Realisasi pada layar Android.
     const actions=document.createElement("div");
-    actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+    actions.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%";
     const copyButton=(label,value,toastLabel,disabled=false)=>{
       const button=document.createElement("button");
       button.type="button";button.textContent=label;button.disabled=disabled;
-      button.style.cssText="flex:1;min-width:120px;padding:9px 12px;border:0;border-radius:10px;background:#1769c2;color:#fff;font-weight:700;opacity:"+(disabled?".5":"1");
+      button.style.cssText="width:100%;min-width:0;padding:10px 4px;border:0;border-radius:10px;background:#1769c2;color:#fff;font-size:clamp(10px,2.8vw,13px);font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere;opacity:"+(disabled?".5":"1");
       button.addEventListener("click",()=>copyText(value,toastLabel));
       actions.appendChild(button);
     };
@@ -4874,7 +4875,7 @@ async function v142ShowPlaybackCustomerCard(item){
     copyButton("📍 Copy GPS",hasGps?(String(lat)+", "+String(lon)):"","Koordinat GPS",!hasGps);
     const hideButton=document.createElement("button");
     hideButton.type="button";hideButton.textContent="🙈 Sembunyikan";
-    hideButton.style.cssText="flex:1;min-width:120px;padding:9px 12px;border:0;border-radius:10px;background:#475569;color:#fff;font-weight:700";
+    hideButton.style.cssText="width:100%;min-width:0;padding:10px 4px;border:0;border-radius:10px;background:#475569;color:#fff;font-size:clamp(10px,2.8vw,13px);font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere";
     hideButton.addEventListener("click",async()=>{
       const key=v14CompletionEventKey(item);
       if(!key){showToast("Pelanggan ini tidak memiliki identitas realisasi yang valid.");return;}
