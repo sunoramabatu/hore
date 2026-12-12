@@ -329,13 +329,28 @@
           }).addTo(map);
           const loaded=await Promise.race([
             new Promise(resolve=>satelliteLayer.once("load",()=>resolve(true))),
-            new Promise(resolve=>setTimeout(()=>resolve(false),2200))
+            new Promise(resolve=>setTimeout(()=>resolve(false),8000))
           ]);
           if(!loaded){map.removeLayer(satelliteLayer);satelliteLayer=null;}
         }catch(e){if(satelliteLayer&&map.hasLayer(satelliteLayer))map.removeLayer(satelliteLayer);satelliteLayer=null;}
         await new Promise(r=>setTimeout(r,350));
+        // Tunggu tile peta benar-benar selesai dimuat sebelum screenshot.
+        // Di Android jaringan lambat sering membuat screenshot terlalu dini (hanya latar abu-abu).
+        const tileDeadline=Date.now()+6500;
+        while(Date.now()<tileDeadline){
+          const tiles=[...map.getContainer().querySelectorAll(".leaflet-tile")];
+          const loadedTiles=tiles.filter(tile=>tile.complete&&tile.naturalWidth>0&&tile.naturalHeight>0).length;
+          if(tiles.length&&loadedTiles>=Math.min(4,tiles.length))break;
+          await new Promise(resolve=>setTimeout(resolve,250));
+        }
+        await new Promise(resolve=>setTimeout(resolve,500));
         const captureScale=2;
-        mapShot=await html2canvas(map.getContainer(),{backgroundColor:"#e9e5dd",useCORS:true,allowTaint:false,scale:captureScale,logging:false});
+        const mapContainer=map.getContainer(),mapRect=mapContainer.getBoundingClientRect();
+        if(!(mapRect.width>0&&mapRect.height>0))throw new Error("Area peta sedang tidak terlihat. Buka panel peta lalu ulangi pembuatan video.");
+        mapShot=await html2canvas(mapContainer,{backgroundColor:"#e9e5dd",useCORS:true,allowTaint:false,scale:captureScale,logging:false});
+        if(!mapShot||!(mapShot.width>0&&mapShot.height>0)){
+          throw new Error("Peta belum berhasil dirender untuk video. Periksa koneksi internet sampai tile peta tampil, lalu coba lagi.");
+        }
         showProgress(24,"Peta dan rute siap. Menyiapkan animasi…");
         segments=sessions.map(s=>s.points.map(p=>{const q=map.latLngToContainerPoint([p.lat,p.lon]);return {...p,x:q.x*captureScale,y:q.y*captureScale};}));
         pins=customers.map(c=>{const lat=parseCoordinate(c.item.actualLat),lon=parseCoordinate(c.item.actualLon);if(!Number.isFinite(lat)||!Number.isFinite(lon))return null;
@@ -463,7 +478,11 @@
           return {x:W/2+rx*camZoom,y:H*.53+ry*camZoom*camSquash};
         };
         ctx.save();ctx.translate(W/2,H*.53);ctx.rotate(camAngle);ctx.scale(camZoom,camZoom*camSquash);ctx.translate(-camX,-camY);
-        ctx.drawImage(mapShot,ox,oy,mapW,mapH);
+        if(mapShot&&mapShot.width>0&&mapShot.height>0&&mapW>0&&mapH>0){
+          ctx.drawImage(mapShot,ox,oy,mapW,mapH);
+        }else{
+          ctx.fillStyle="#e9e5dd";ctx.fillRect(ox,oy,Math.max(1,mapW),Math.max(1,mapH));
+        }
         // Track only: separate GPS sessions remain visually disconnected.
         ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#075eea";ctx.lineWidth=7/camZoom;
         ctx.shadowColor="rgba(0,72,220,.68)";ctx.shadowBlur=9/camZoom;
