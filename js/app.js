@@ -163,7 +163,16 @@ async function oyonSaveHiddenRealizations(){
 }
 function oyonIsRealizationHidden(item){
   const key=v14CompletionEventKey(item);
-  return !!(key&&oyonHiddenRealizations[key]);
+  if(key&&oyonHiddenRealizations[key])return true;
+  // Legacy/imported completion rows can differ only in time formatting or completionId.
+  // Identity + work date is the stable fallback so a hidden customer cannot reappear.
+  const row=item?.row||item||{};
+  const identity=String(item?.identity||completionIdentity(row)||"").trim();
+  const dayKey=String(item?.dayKey||(item?.completedAt?localDateTimeParts(new Date(item.completedAt)).dayKey:"")).trim();
+  if(!identity||identity==="|"||!dayKey)return false;
+  return Object.values(oyonHiddenRealizations||{}).some(entry=>
+    String(entry?.identity||"").trim()===identity&&String(entry?.dayKey||"").trim()===dayKey
+  );
 }
 /* ======================
    GLOBAL STATE
@@ -4883,7 +4892,9 @@ async function v142ShowPlaybackCustomerCard(item){
       try{
         await oyonSaveHiddenRealizations();
         box.classList.remove("is-visible");
+        // Rebuild the realization layer immediately and close any stale detail/photo card.
         showRealizationOnMap();
+        const detail=document.getElementById("detailPanel");if(detail)detail.classList.remove("is-visible");
         oyonRenderHiddenRealizations();
         showToast("🙈 Pelanggan disembunyikan dari peta Realisasi.");
       }catch(error){showToast("Gagal menyimpan daftar sembunyi: "+String(error?.message||error));}
