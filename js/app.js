@@ -3479,9 +3479,7 @@ function v131AllCompletedRecords() {
    FINISH DAN SIMPAN RBM UPDATE
 ====================== */
 
-const oyonDownloadExcelUpdate = async () => {
-  const periodSelect = document.getElementById("excelExportPeriod");
-  const exportMode = periodSelect?.value || "active";
+const oyonDownloadExcelUpdate = async (exportMode = "active") => {
   const activePeriod = String(activeWorklistPeriod || localDateTimeParts().dayKey.slice(0, 7)).slice(0, 7);
   const allCompletedRecords = v131AllCompletedRecords();
   const completedForExport = exportMode === "all"
@@ -3666,27 +3664,46 @@ const oyonDownloadExcelUpdate = async () => {
 };
 
 let oyonExportBusy = false;
-if (downloadBtn) {
-  downloadBtn.addEventListener("click", async event => {
-    event.preventDefault();
+function oyonShowExcelExportPeriodDialog() {
+  if (document.getElementById("oyonExcelPeriodDialog")) return;
+  const activePeriod = String(activeWorklistPeriod || localDateTimeParts().dayKey.slice(0, 7)).slice(0, 7);
+  const overlay = document.createElement("div");
+  overlay.id = "oyonExcelPeriodDialog";
+  overlay.style.cssText = "position:fixed;inset:0;z-index:30000;background:rgba(2,8,23,.72);display:flex;align-items:center;justify-content:center;padding:20px;";
+  overlay.innerHTML = `
+    <section role="dialog" aria-modal="true" aria-labelledby="oyonExcelPeriodTitle" style="width:min(100%,390px);background:#10243b;color:#f8fafc;border:1px solid #45627f;border-radius:20px;padding:20px;box-shadow:0 18px 55px rgba(0,0,0,.45)">
+      <div id="oyonExcelPeriodTitle" style="font-size:18px;font-weight:800;margin-bottom:8px">📥 Download Excel Update</div>
+      <div style="font-size:13px;color:#cbd5e1;margin-bottom:16px">Pilih data periode yang ingin dimasukkan ke file Excel.</div>
+      <button type="button" data-export-period="active" style="width:100%;padding:14px;margin:5px 0;border:0;border-radius:12px;background:#2563eb;color:white;font-weight:700;text-align:left">📅 Periode aktif (${activePeriod})<div style="font-size:12px;font-weight:400;margin-top:4px">RBM aktif dan realisasi periode ini saja</div></button>
+      <button type="button" data-export-period="all" style="width:100%;padding:14px;margin:5px 0;border:1px solid #60758d;border-radius:12px;background:#1e344d;color:white;font-weight:700;text-align:left">🗂️ Semua periode<div style="font-size:12px;font-weight:400;margin-top:4px">Termasuk arsip realisasi bulan sebelumnya</div></button>
+      <button type="button" data-export-cancel style="width:100%;padding:11px;margin-top:10px;border:1px solid #64748b;border-radius:12px;background:transparent;color:#e2e8f0">Batal</button>
+    </section>`;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.addEventListener("click", event => { if (event.target === overlay || event.target.closest("[data-export-cancel]")) close(); });
+  overlay.querySelectorAll("[data-export-period]").forEach(button => button.addEventListener("click", async () => {
+    const mode = button.dataset.exportPeriod;
+    close();
     if (oyonExportBusy) return;
     oyonExportBusy = true;
-    const oldLabel = downloadBtn.textContent;
-    downloadBtn.disabled = true;
-    downloadBtn.textContent = "⏳ Menyiapkan Excel…";
+    const oldLabel = downloadBtn?.textContent;
+    if (downloadBtn) { downloadBtn.disabled = true; downloadBtn.textContent = "⏳ Menyiapkan Excel…"; }
     try {
-      if (!window.XLSX || !XLSX.utils || typeof XLSX.writeFile !== "function") {
-        throw new Error("Library Excel belum berhasil dimuat. Periksa koneksi internet lalu muat ulang aplikasi.");
-      }
-      await oyonDownloadExcelUpdate();
+      if (!window.XLSX || !XLSX.utils || typeof XLSX.writeFile !== "function") throw new Error("Library Excel belum berhasil dimuat. Periksa koneksi internet lalu muat ulang aplikasi.");
+      await oyonDownloadExcelUpdate(mode);
     } catch (error) {
       console.error("[OYONID] Download Excel Update gagal:", error);
       showToast("❌ Download gagal: " + String(error?.message || error || "Kesalahan tidak diketahui").slice(0, 180));
     } finally {
       oyonExportBusy = false;
-      downloadBtn.disabled = false;
-      downloadBtn.textContent = oldLabel || "Download Excel Update";
+      if (downloadBtn) { downloadBtn.disabled = false; downloadBtn.textContent = oldLabel || "Download Excel Update"; }
     }
+  }));
+}
+if (downloadBtn) {
+  downloadBtn.addEventListener("click", event => {
+    event.preventDefault();
+    if (!oyonExportBusy) oyonShowExcelExportPeriodDialog();
   });
 } else {
   console.error("[OYONID] Tombol #downloadBtn tidak ditemukan saat inisialisasi.");
