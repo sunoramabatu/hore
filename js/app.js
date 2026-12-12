@@ -1010,6 +1010,7 @@ function v14MinimizeOverlaysAfterMapTap(){
   }
   const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");
   const hiddenPanel=document.getElementById("oyonHiddenRealizationPanel");
+  const isRealization=document.body.classList.contains("oyon-realization-active");
   if(hiddenToggle)hiddenToggle.style.display=isRealization?"block":"none";
   if(hiddenPanel&&!isRealization)hiddenPanel.style.display="none";
   const photo=document.getElementById("playbackPhotoBox");
@@ -1027,7 +1028,7 @@ map.on("click", (event) => {
   v14MinimizeOverlaysAfterMapTap();
   if(typeof closeDetail==="function")closeDetail();
   const photo=document.getElementById("playbackPhotoBox");
-  if(photo)photo.classList.remove("is-visible");
+  if(photo){photo.classList.remove("is-visible");photo.style.display="none";}
 });
 
 map.on("moveend", renderVisibleMarkers);
