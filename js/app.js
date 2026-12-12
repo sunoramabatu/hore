@@ -2402,25 +2402,14 @@ function runSearch(){
 
   // SEARCH FLEXIBLE
   const results = searchIndex.filter(o => {
+      // Pencarian TAGGING hanya boleh memilih marker yang sedang aktif pada peta.
+      // Marker arsip/terfilter tidak boleh dihidupkan kembali oleh pencarian.
+      if (!o.marker || !clusterGroup.hasLayer(o.marker)) return false;
 
-      // kalau 4 digit → cocokkan belakang
       if(key.length <= 4){
-
-        return (
-          o.idpel.endsWith(key) ||
-          o.meter.endsWith(key)
-        );
-
+        return o.idpel.endsWith(key) || o.meter.endsWith(key);
       }
-
-      // kalau lebih panjang → flexible
-      return (
-
-        o.idpel.includes(key) ||
-        o.meter.includes(key)
-
-      );
-
+      return o.idpel.includes(key) || o.meter.includes(key);
     });
 
   console.log("RESULTS:", results);
@@ -2448,9 +2437,10 @@ function runSearch(){
 
 function focusSearchResult(found) {
   if (!found || !found.marker) return;
-
+  // Jangan menambahkan ulang marker yang tidak aktif/terfilter.
   if (!clusterGroup.hasLayer(found.marker)) {
-    clusterGroup.addLayer(found.marker);
+    showToast("Pelanggan tidak termasuk marker aktif pada daftar kerja ini.");
+    return;
   }
 
   found.marker.bringToFront?.();
