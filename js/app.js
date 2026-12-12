@@ -3480,12 +3480,19 @@ function v131AllCompletedRecords() {
 ====================== */
 
 const oyonDownloadExcelUpdate = async () => {
-  const completedForExport = v131AllCompletedRecords();
-  if (workingRows.length === 0 && completedForExport.length === 0) {
+  const periodSelect = document.getElementById("excelExportPeriod");
+  const exportMode = periodSelect?.value || "active";
+  const activePeriod = String(activeWorklistPeriod || localDateTimeParts().dayKey.slice(0, 7)).slice(0, 7);
+  const allCompletedRecords = v131AllCompletedRecords();
+  const completedForExport = exportMode === "all"
+    ? allCompletedRecords
+    : allCompletedRecords.filter(item => String(item.worklistPeriod || item.dayKey || "").slice(0, 7) === activePeriod);
+  const exportWorkingRows = workingRows;
+  if (exportWorkingRows.length === 0 && completedForExport.length === 0) {
     showToast("⚠️ Tidak ada pelanggan tersisa atau realisasi selesai untuk diunduh");
     return;
   }
-  const sampleRow = workingRows[0] || completedForExport[completedForExport.length - 1]?.row || {};
+  const sampleRow = exportWorkingRows[0] || completedForExport[completedForExport.length - 1]?.row || {};
   const namaPetugas = String(
     getMappedValue(sampleRow, "PETUGAS") || sampleRow.PETUGAS || sampleRow.Petugas || sampleRow.petugas || sampleRow["KODE PETUGAS"] || "UNKNOWN"
   ).trim().replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, "_");
@@ -3494,13 +3501,14 @@ const oyonDownloadExcelUpdate = async () => {
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const hh = String(now.getHours()).padStart(2, "0");
   const min = String(now.getMinutes()).padStart(2, "0");
-  const filename = `RBM_${namaPetugas}_${dd}-${mm}_${hh}-${min}.xlsx`;
+  const periodSuffix = exportMode === "all" ? "SEMUA_PERIODE" : activePeriod;
+  const filename = `RBM_${namaPetugas}_${periodSuffix}_${dd}-${mm}_${hh}-${min}.xlsx`;
 
   // Reconcile the saved header list with actual row keys. This prevents stale header
   // metadata from causing duplicate empty LAT/LON PEMBANDING columns after re-upload.
   const headerCandidates = [
     ...(Array.isArray(originalHeaders) ? originalHeaders : []),
-    ...workingRows.flatMap(row => Object.keys(row || {})),
+    ...exportWorkingRows.flatMap(row => Object.keys(row || {})),
     ...completedForExport.flatMap(item => Object.keys(item.row || {}))
   ];
   const exportHeaders = [];
@@ -3557,7 +3565,7 @@ const oyonDownloadExcelUpdate = async () => {
     }
     return "";
   };
-  const workingRowsWithPhotos = await oyonAttachCustomerPhotos(workingRows);
+  const exportWorkingRowsWithPhotos = await oyonAttachCustomerPhotos(exportWorkingRows);
   const completedForExportWithPhotos = await Promise.all(completedForExport.map(async item => ({
     ...item, row: (await oyonAttachCustomerPhotos([item.row || {}]))[0]
   })));
@@ -3565,7 +3573,7 @@ const oyonDownloadExcelUpdate = async () => {
     const value = getRowValueForHeader(row, header);
     return value == null ? "" : value;
   }))];
-  const remainingSheet = XLSX.utils.aoa_to_sheet(buildSheetRows(workingRowsWithPhotos));
+  const remainingSheet = XLSX.utils.aoa_to_sheet(buildSheetRows(exportWorkingRowsWithPhotos));
 
   // Sheet realisasi memakai kolom RBM + titik GPS aktual + waktu selesai.
   const completedExtraHeaders = ["LAT REALISASI", "LON REALISASI", "JARAK DIJ KE REALISASI (M)", "AKURASI GPS HP (M)", "TANGGAL SELESAI", "JAM SELESAI", "WAKTU SELESAI ISO", "STATUS REALISASI", "CATATAN GPS"];
@@ -3630,10 +3638,10 @@ const oyonDownloadExcelUpdate = async () => {
       }
     });
   };
-  applyGpsFormats(remainingSheet, exportHeaders, workingRowsWithPhotos);
+  applyGpsFormats(remainingSheet, exportHeaders, exportWorkingRowsWithPhotos);
   applyGpsFormats(completedSheet, completedHeaders, completedForExportWithPhotos.map(x=>x.row || {}));
   const wb = XLSX.utils.book_new();
-  wb.Props = { Title: "OYONID MAP EXPORT", Subject: "RBM tersisa dan realisasi pekerjaan kumulatif" };
+  wb.Props = { Title: "OYONID MAP EXPORT", Subject: exportMode === "all" ? "RBM dan realisasi semua periode" : `RBM dan realisasi periode ${activePeriod}` };
   XLSX.utils.book_append_sheet(wb, remainingSheet, "Pelanggan Tersisa");
   XLSX.utils.book_append_sheet(wb, completedSheet, "Realisasi Selesai");
   if (wb.SheetNames.length !== 2 || !wb.SheetNames.includes("Pelanggan Tersisa") || !wb.SheetNames.includes("Realisasi Selesai")) {
@@ -3651,10 +3659,10 @@ const oyonDownloadExcelUpdate = async () => {
       cell.t = "s"; cell.v = String(cell.v); cell.z = "@";
     }
   };
-  applyIdpelTextFormat(remainingSheet, exportHeaders, workingRowsWithPhotos.length);
+  applyIdpelTextFormat(remainingSheet, exportHeaders, exportWorkingRowsWithPhotos.length);
   applyIdpelTextFormat(completedSheet, completedHeaders, completedRows.length);
   XLSX.writeFile(wb, filename, { compression: true });
-  showToast(`✅ Excel berhasil dibuat: ${workingRows.length} tersisa • ${completedForExport.length} selesai • 2 sheet.`);
+  showToast(`✅ Excel ${exportMode === "all" ? "semua periode" : activePeriod}: ${exportWorkingRows.length} tersisa • ${completedForExport.length} selesai • 2 sheet.`);
 };
 
 let oyonExportBusy = false;
