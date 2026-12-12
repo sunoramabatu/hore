@@ -168,9 +168,12 @@ function oyonIsRealizationHidden(item){
   // Identity + work date is the stable fallback so a hidden customer cannot reappear.
   const row=item?.row||item||{};
   const identity=String(item?.identity||completionIdentity(row)||"").trim();
-  const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||row.idpel||"").replace(/\\D/g,"");
-  const meter=String(getNoMeter(row)||"").replace(/\\D/g,"");
-  const dayKey=String(item?.dayKey||(item?.completedAt?localDateTimeParts(new Date(item.completedAt)).dayKey:"")).trim();
+  const rawIdpel=getMappedValue(row,"IDPEL")??row.IDPEL??row.idpel??row["Idpel"]??"";
+  const idpel=String(rawIdpel).replace(/\\D/g,"");
+  const meter=String(getNoMeter(row)||row.NOMETER||row.nometer||"").replace(/\\D/g,"");
+  const completedRaw=item?.completedAt||item?.timestamp||"";
+  const derivedDay=completedRaw?localDateTimeParts(new Date(completedRaw)).dayKey:"";
+  const dayKey=String(item?.dayKey||derivedDay||"").trim();
   if(!dayKey)return false;
   return Object.values(oyonHiddenRealizations||{}).some(entry=>{
     if(String(entry?.dayKey||"").trim()!==dayKey)return false;
@@ -4211,7 +4214,11 @@ function v14SetPage(page){
   if(!isRealization)v14ClearVideoProgress();
   if(typeof closeDetail==="function")closeDetail();
   const photo=document.getElementById("playbackPhotoBox");
-  if(photo)photo.classList.remove("is-visible");
+  if(photo){photo.classList.remove("is-visible");photo.style.display="none";}
+  const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");
+  const hiddenPanel=document.getElementById("oyonHiddenRealizationPanel");
+  if(hiddenToggle)hiddenToggle.style.display=isRealization?"block":"none";
+  if(hiddenPanel){hiddenPanel.style.display="none";hiddenPanel.classList.remove("is-minimized");const min=hiddenPanel.querySelector("#oyonHiddenRealizationMin");if(min)min.textContent="−";}
   const photoImage=document.getElementById("playbackPhotoImage");
   if(photoImage){photoImage.removeAttribute("src");photoImage.style.display="none";}
   const photoData=document.getElementById("playbackPhotoData");
@@ -4612,8 +4619,9 @@ function oyonEnsureHiddenRealizationUI(){
     #oyonHiddenRealizationPanel.is-minimized .oyon-hidden-body{display:none}
   `;
   document.head.appendChild(style);
-  const toggle=document.createElement("button");toggle.id="oyonHiddenRealizationToggle";toggle.type="button";toggle.textContent="🙈 Sembunyi (0)";
-  const panel=document.createElement("section");panel.id="oyonHiddenRealizationPanel";
+  const isRealization=document.body.classList.contains("oyon-realization-active");
+  const toggle=document.createElement("button");toggle.id="oyonHiddenRealizationToggle";toggle.type="button";toggle.textContent="🙈 Sembunyi (0)";toggle.style.display=isRealization?"block":"none";
+  const panel=document.createElement("section");panel.id="oyonHiddenRealizationPanel";panel.style.display="none";
   panel.innerHTML='<div class="oyon-hidden-head"><span>🙈 Daftar Sembunyi</span><button type="button" id="oyonHiddenRealizationMin" aria-label="Minimalkan daftar">−</button></div><div class="oyon-hidden-body" id="oyonHiddenRealizationList"></div>';
   document.body.append(toggle,panel);
   toggle.addEventListener("click",()=>{panel.style.display=panel.style.display==="block"?"none":"block";oyonRenderHiddenRealizations();});
@@ -4899,10 +4907,14 @@ async function v142ShowPlaybackCustomerCard(item){
     hideButton.addEventListener("click",async()=>{
       const key=v14CompletionEventKey(item);
       if(!key){showToast("Pelanggan ini tidak memiliki identitas realisasi yang valid.");return;}
-      oyonHiddenRealizations[key]={key,identity:String(item.identity||completionIdentity(row)),dayKey:String(item.dayKey||""),name,idpel:id,meter,hiddenAt:new Date().toISOString()};
+      const hiddenDayKey=String(item.dayKey||(item.completedAt?localDateTimeParts(new Date(item.completedAt)).dayKey:"")||"");
+      oyonHiddenRealizations[key]={key,identity:String(item.identity||completionIdentity(row)),dayKey:hiddenDayKey,name,idpel:String(id).replace(/\\D/g,""),meter:String(meter).replace(/\\D/g,""),hiddenAt:new Date().toISOString()};
       try{
         await oyonSaveHiddenRealizations();
         box.classList.remove("is-visible");box.style.display="none";
+        if(img){img.removeAttribute("src");img.style.display="none";}
+        if(data){data.hidden=true;data.textContent="";}
+        if(caption)caption.textContent="";
         // Rebuild the realization layer immediately and close any stale detail/photo card.
         showRealizationOnMap();
         const detail=document.getElementById("detailPanel");if(detail)detail.classList.remove("open","is-visible");
