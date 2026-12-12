@@ -168,11 +168,17 @@ function oyonIsRealizationHidden(item){
   // Identity + work date is the stable fallback so a hidden customer cannot reappear.
   const row=item?.row||item||{};
   const identity=String(item?.identity||completionIdentity(row)||"").trim();
+  const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||row.idpel||"").replace(/\\D/g,"");
+  const meter=String(getNoMeter(row)||"").replace(/\\D/g,"");
   const dayKey=String(item?.dayKey||(item?.completedAt?localDateTimeParts(new Date(item.completedAt)).dayKey:"")).trim();
-  if(!identity||identity==="|"||!dayKey)return false;
-  return Object.values(oyonHiddenRealizations||{}).some(entry=>
-    String(entry?.identity||"").trim()===identity&&String(entry?.dayKey||"").trim()===dayKey
-  );
+  if(!dayKey)return false;
+  return Object.values(oyonHiddenRealizations||{}).some(entry=>{
+    if(String(entry?.dayKey||"").trim()!==dayKey)return false;
+    const hiddenId=String(entry?.idpel||"").replace(/\\D/g,"");
+    const hiddenMeter=String(entry?.meter||"").replace(/\\D/g,"");
+    if(idpel&&hiddenId&&idpel===hiddenId)return true;
+    return !!(identity&&entry?.identity&&identity===String(entry.identity).trim()&&meter&&hiddenMeter===meter);
+  });
 }
 /* ======================
    GLOBAL STATE
@@ -1002,8 +1008,12 @@ function v14MinimizeOverlaysAfterMapTap(){
     monitoring.classList.add("monitoring-collapsed");
     const b=document.getElementById("monitoringMinBtn");if(b){b.textContent="＋";b.setAttribute("aria-expanded","false");}
   }
+  const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");
+  const hiddenPanel=document.getElementById("oyonHiddenRealizationPanel");
+  if(hiddenToggle)hiddenToggle.style.display=isRealization?"block":"none";
+  if(hiddenPanel&&!isRealization)hiddenPanel.style.display="none";
   const photo=document.getElementById("playbackPhotoBox");
-  if(photo)photo.classList.remove("is-visible");
+  if(photo){photo.classList.remove("is-visible");photo.style.display="none";}
   const video=document.getElementById("realizationQuickBar");
   if(video&&video.style.display!=="none"&&!video.classList.contains("is-minimized")){
     video.classList.add("is-minimized");
@@ -4891,10 +4901,15 @@ async function v142ShowPlaybackCustomerCard(item){
       oyonHiddenRealizations[key]={key,identity:String(item.identity||completionIdentity(row)),dayKey:String(item.dayKey||""),name,idpel:id,meter,hiddenAt:new Date().toISOString()};
       try{
         await oyonSaveHiddenRealizations();
-        box.classList.remove("is-visible");
+        box.classList.remove("is-visible");box.style.display="none";
         // Rebuild the realization layer immediately and close any stale detail/photo card.
         showRealizationOnMap();
-        const detail=document.getElementById("detailPanel");if(detail)detail.classList.remove("is-visible");
+        const detail=document.getElementById("detailPanel");if(detail)detail.classList.remove("open","is-visible");
+        // Remove any stale copy of this customer's marker from the active realization layer.
+        if(v13RealizationLayer)map?.eachLayer?.(layer=>{
+          if(layer===v13RealizationLayer)return;
+          if(layer.options?.oyonCompletionKey===key)v13RealizationLayer.removeLayer(layer);
+        });
         oyonRenderHiddenRealizations();
         showToast("🙈 Pelanggan disembunyikan dari peta Realisasi.");
       }catch(error){showToast("Gagal menyimpan daftar sembunyi: "+String(error?.message||error));}
@@ -4904,6 +4919,7 @@ async function v142ShowPlaybackCustomerCard(item){
   }
   if(img){img.style.display="none";img.removeAttribute("src");}
   if(caption)caption.textContent="Memuat foto pelanggan…";
+  box.style.display="";
   box.classList.add("is-visible");
   try{
     const identity=oyonCustomerPhotoIdentity(row);
