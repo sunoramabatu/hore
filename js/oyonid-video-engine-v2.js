@@ -270,15 +270,34 @@
       const startDate=String(selectedRange.start||selectedDate),endDate=String(selectedRange.end||startDate);
       if(!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!/^\d{4}-\d{2}-\d{2}$/.test(endDate))throw new Error("Pilih rentang tanggal pada kalender Realisasi.");
       const rangeStart=startDate<=endDate?startDate:endDate,rangeEnd=startDate<=endDate?endDate:startDate;
-      const allSessions=Array.isArray(v13RouteSessions)?v13RouteSessions:[];
-      const sessions=allSessions.filter(s=>{const day=String(s.dayKey||(typeof v131MonitoringDayKey==="function"?v131MonitoringDayKey(s):"")||"");return day>=rangeStart&&day<=rangeEnd;}).map((s,i)=>{
-        const dayKey=String(s.dayKey||(typeof v131MonitoringDayKey==="function"?v131MonitoringDayKey(s):"")||"");
-        const pts=(s.points||[]).map((p,j)=>({lat:Number(p.lat),lon:Number(p.lon),time:timestamp(p),sourceIndex:j,originalTime:timestamp(p),dayKey}))
-          .filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.time!==null)
+      // Ambil sesi GPS dari seluruh sumber lokal. Backup lengkap dapat memulihkan
+      // IndexedDB tanpa mengisi localStorage lama, jadi jangan hanya membaca variabel memori.
+      const routeCandidates=[...(Array.isArray(v13RouteSessions)?v13RouteSessions:[])];
+      try{const saved=await oyonLocalGet("routeSessions");if(Array.isArray(saved))routeCandidates.push(...saved);}catch(e){console.warn("[Video] IndexedDB routeSessions tidak terbaca",e);}
+      try{const legacy=JSON.parse(localStorage.getItem("oyon_route_sessions_v1")||"[]");if(Array.isArray(legacy))routeCandidates.push(...legacy);}catch(e){}
+      if(v13ActiveRoute&&Array.isArray(v13ActiveRoute.points)&&v13ActiveRoute.points.length)routeCandidates.push(v13ActiveRoute);
+      const routeMap=new Map();
+      routeCandidates.forEach((session,i)=>{
+        if(!session||!Array.isArray(session.points)||!session.points.length)return;
+        const pts=session.points.map((p,j)=>({lat:Number(p.lat),lon:Number(p.lon),time:timestamp(p),sourceIndex:j,originalTime:timestamp(p)}))
+          .filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.time!==null&&p.lat>=-90&&p.lat<=90&&p.lon>=-180&&p.lon<=180)
           .sort((a,b)=>a.time-b.time);
-        return {id:String(s.id||`session_${i}`),dayKey,points:pts};
-      }).filter(s=>s.points.length);
-      if(!sessions.length)throw new Error("Tidak ditemukan rekaman GPS pada rentang tanggal video ini.");
+        if(!pts.length)return;
+        const pointDays=[...new Set(pts.map(p=>new Date(p.time).toISOString().slice(0,10)))];
+        const declaredDay=String(session.dayKey||(typeof v131MonitoringDayKey==="function"?v131MonitoringDayKey(session):"")||"");
+        // Use the actual GPS timestamps if a stale/malformed dayKey disagrees.
+        const matchingPoints=pts.filter(p=>{const day=new Date(p.time).toISOString().slice(0,10);return day>=rangeStart&&day<=rangeEnd;});
+        const usePoints=matchingPoints.length?matchingPoints:(declaredDay>=rangeStart&&declaredDay<=rangeEnd?pts:[]);
+        if(!usePoints.length)return;
+        const dayKey=declaredDay>=rangeStart&&declaredDay<=rangeEnd?declaredDay:new Date(usePoints[0].time).toISOString().slice(0,10);
+        const key=String(session.id||"")+"|"+usePoints.length+"|"+usePoints[0].time+"|"+usePoints[usePoints.length-1].time;
+        if(!routeMap.has(key))routeMap.set(key,{id:String(session.id||`session_${i}`),dayKey,points:usePoints.map(p=>({...p,dayKey}))});
+      });
+      const sessions=[...routeMap.values()];
+      if(!sessions.length){
+        const available=[...new Set(routeCandidates.flatMap(session=>(session?.points||[]).map(point=>{const t=timestamp(point);return t===null?"":new Date(t).toISOString().slice(0,10);})).filter(Boolean))].sort();
+        throw new Error("Tidak ditemukan GPS pada rentang "+rangeStart+" s.d. "+rangeEnd+". Tanggal GPS tersedia: "+(available.length?available.join(", "):"tidak ada sesi di penyimpanan lokal")+". Periksa pilihan tanggal kalender.");
+      }
       showProgress(10,"Menyiapkan sesi GPS…",`${sessions.length} sesi perjalanan ditemukan`);
       const customerRows=(typeof v131AllCompletedRecords==="function"?v131AllCompletedRecords():[])
         .filter(x=>String(x.dayKey||"")>=rangeStart&&String(x.dayKey||"")<=rangeEnd&&v13ValidActual(x));
