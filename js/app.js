@@ -4941,8 +4941,13 @@ function showRealizationOnMap(){
     const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon),row=item.row||{};
     const name=String(getMappedValue(row,"NAMA")||row.NAMA||row.nama||"Pelanggan");
     const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||""),meter=String(getNoMeter(row)||"");
-    const m=L.circleMarker([lat,lon],{radius:9,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.96}).addTo(v13RealizationLayer);
-    m.on("click",(event)=>{if(event?.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);v142ShowPlaybackCustomerCard(item);});
+    const completionKey=v14CompletionEventKey(item);
+    const m=L.circleMarker([lat,lon],{radius:9,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.96,oyonCompletionKey:completionKey,oyonIdpel:idpel}).addTo(v13RealizationLayer);
+    m.on("click",(event)=>{
+      if(event?.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);
+      if(oyonIsRealizationHidden(item)){showRealizationOnMap();return;}
+      v142ShowPlaybackCustomerCard(item);
+    });
     bounds.push([lat,lon]);
   });
   if(bounds.length){map.fitBounds(L.latLngBounds(bounds).pad(.15));showToast(`${bounds.length} pelanggan selesai ditampilkan. Yang belum selesai disembunyikan.`);}
