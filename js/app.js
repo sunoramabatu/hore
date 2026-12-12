@@ -168,7 +168,7 @@ function oyonIsRealizationHidden(item){
   // Identity + work date is the stable fallback so a hidden customer cannot reappear.
   const row=item?.row||item||{};
   const identity=String(item?.identity||completionIdentity(row)||"").trim();
-  const rawIdpel=getMappedValue(row,"IDPEL")??row.IDPEL??row.idpel??row["Idpel"]??"";
+  const rawIdpel=getMappedValue(row,"IDPEL")||row.IDPEL||row.idpel||row["Idpel"]||"";
   const idpel=String(rawIdpel).replace(/\\D/g,"");
   const meter=String(getNoMeter(row)||row.NOMETER||row.nometer||"").replace(/\\D/g,"");
   const completedRaw=item?.completedAt||item?.timestamp||"";
