@@ -2246,3 +2246,34 @@ body.oyon-realization-active #realizationPanel .v13-panel-body{max-height:calc(4
  #monitoringPage .monitoring-head-actions{gap:5px!important}
  #monitoringPage .oyon-page-head .monitoring-head-actions button{padding:7px 8px!important;font-size:10px!important}
 }
+
+
+/* V14.0.23 — compact playback photo card: full controls visible without covering the map. */
+body.oyon-realization-active #playbackPhotoBox{
+  width:min(245px,64vw) !important;
+  max-height:190px !important;
+  bottom:calc(205px + env(safe-area-inset-bottom,0px)) !important;
+  padding:5px !important;
+  overflow-y:auto !important;
+  z-index:11850 !important;
+}
+body.oyon-realization-active #playbackPhotoBox #playbackPhotoImage{
+  height:68px !important;
+  max-height:68px !important;
+  object-fit:contain !important;
+}
+body.oyon-realization-active #playbackPhotoBox .photo-caption{
+  margin-top:4px !important;padding:4px 6px !important;font-size:9px !important;
+}
+body.oyon-realization-active #playbackPhotoBox .playback-photo-data{
+  padding:4px 6px !important;margin-top:4px !important;font-size:9px !important;line-height:1.2 !important;
+}
+body.oyon-realization-active #playbackPhotoBox .playback-photo-data button{
+  padding:7px 2px !important;font-size:9px !important;min-height:32px !important;
+}
+@media(max-width:600px){
+  body.oyon-realization-active #playbackPhotoBox{
+    width:min(245px,64vw) !important;
+    bottom:calc(205px + env(safe-area-inset-bottom,0px)) !important;
+  }
+}
