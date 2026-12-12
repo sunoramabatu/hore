@@ -4513,6 +4513,8 @@ function closeMonitoringPage(){
 
 function openRealizationPanel(){
   v14SetPage("realization");
+  oyonEnsureHiddenRealizationUI();
+  const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");if(hiddenToggle)hiddenToggle.style.display="block";
   document.body.classList.add("oyon-realization-active");
   const uiBar=document.getElementById("uiBar");
   if(uiBar){uiBar.classList.add("minimized");const toggle=document.getElementById("toggleBtn");if(toggle)toggle.textContent="＋";}
@@ -4533,6 +4535,8 @@ function openRealizationPanel(){
 }
 function closeRealizationPanel(){
   v14SetPage("tagging");
+  const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");if(hiddenToggle)hiddenToggle.style.display="none";
+  const hiddenPanel=document.getElementById("oyonHiddenRealizationPanel");if(hiddenPanel)hiddenPanel.style.display="none";
   document.body.classList.remove("oyon-realization-active");
   const uiBar=document.getElementById("uiBar");
   if(uiBar){uiBar.classList.remove("minimized");const toggle=document.getElementById("toggleBtn");if(toggle)toggle.textContent="−";}
