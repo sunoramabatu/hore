@@ -4773,7 +4773,27 @@ async function v142ShowPlaybackCustomerCard(item){
   const box=document.getElementById("playbackPhotoBox"),img=document.getElementById("playbackPhotoImage"),caption=document.getElementById("playbackPhotoCaption"),data=document.getElementById("playbackPhotoData");
   if(!box||!item)return;
   const row=item.row||{},name=String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan"),id=String(getMappedValue(row,"IDPEL")||row.IDPEL||"-"),meter=String(getNoMeter(row)||"-");
-  if(data){data.hidden=false;data.textContent=`${name} · IDPEL ${id} · Meter ${meter}`;}
+  if(data){
+    data.hidden=false;
+    data.textContent="";
+    const info=document.createElement("div");
+    info.textContent=name+" · IDPEL "+id+" · Meter "+meter;
+    info.style.cssText="font-weight:700;margin-bottom:8px";
+    const actions=document.createElement("div");
+    actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+    const copyButton=(label,value,toastLabel,disabled=false)=>{
+      const button=document.createElement("button");
+      button.type="button";button.textContent=label;button.disabled=disabled;
+      button.style.cssText="flex:1;min-width:120px;padding:9px 12px;border:0;border-radius:10px;background:#1769c2;color:#fff;font-weight:700;opacity:"+(disabled?".5":"1");
+      button.addEventListener("click",()=>copyText(value,toastLabel));
+      actions.appendChild(button);
+    };
+    copyButton("📋 Copy IDPEL",id,"IDPEL",!id||id==="-");
+    const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);
+    const hasGps=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
+    copyButton("📍 Copy GPS",hasGps?(String(lat)+", "+String(lon)):"","Koordinat GPS",!hasGps);
+    data.append(info,actions);
+  }
   if(img){img.style.display="none";img.removeAttribute("src");}
   if(caption)caption.textContent="Memuat foto pelanggan…";
   box.classList.add("is-visible");
