@@ -4475,10 +4475,12 @@ function openRealizationPanel(){
   const quick = document.getElementById("realizationQuickBar"); if (quick) quick.style.display = "flex";
   const bottomNav = document.getElementById("oyonBottomNav"); if (bottomNav) bottomNav.style.display = "none";
   const d=document.getElementById("realizationDate");
-  const availableDays=v131AllCompletedRecords().map(x=>x.dayKey).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
-  if(d && (!d.value || !availableDays.includes(d.value))) d.value=availableDays[availableDays.length-1]||localDateTimeParts().dayKey;
-  v14SetRealizationRange(d?.value||localDateTimeParts().dayKey,d?.value||localDateTimeParts().dayKey);
-  v13CalendarMonth=(d?.value||localDateTimeParts().dayKey).slice(0,7);
+  // Saat masuk Realisasi, mulai selalu dari tanggal lokal hari ini.
+  // Data historis tetap dapat dibuka manual melalui kalender.
+  const today=localDateTimeParts().dayKey;
+  if(d) d.value=today;
+  v14SetRealizationRange(today,today);
+  v13CalendarMonth=today.slice(0,7);
   updateRealizationSummary();
   v131InitMonitoringRange();
   resetRoutePlayback();
@@ -4629,10 +4631,12 @@ function v14ShiftMonitoringCalendarMonth(delta){
 }
 function v131InitMonitoringRange(){
   const startEl=document.getElementById("monitoringStartDate"),endEl=document.getElementById("monitoringEndDate");if(!startEl||!endEl)return;
-  const keys=[...v131AllCompletedRecords().map(x=>x.dayKey),...(v13RouteSessions||[]).map(v131MonitoringDayKey)].filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x))).sort();
-  const first=keys[0]||v13SelectedDate(),last=keys[keys.length-1]||v13SelectedDate();
-  if(!startEl.value)startEl.value=first;if(!endEl.value)endEl.value=last;
-  v14MonitoringCalendarMonth=startEl.value.slice(0,7);
+  // Setiap membuka Monitoring/Realisasi, default rentang adalah hari ini,
+  // bukan tanggal arsip paling awal/akhir yang kebetulan tersimpan.
+  const today=localDateTimeParts().dayKey;
+  startEl.value=today;
+  endEl.value=today;
+  v14MonitoringCalendarMonth=today.slice(0,7);
   v14RenderMonitoringCalendar();v131RenderMonitoring();
 }
 let v13CalendarMonth = "";
