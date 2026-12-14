@@ -4879,6 +4879,14 @@ function searchRealizationCustomers(){
 async function v142ShowPlaybackCustomerCard(item){
   const box=document.getElementById("playbackPhotoBox"),img=document.getElementById("playbackPhotoImage"),caption=document.getElementById("playbackPhotoCaption"),data=document.getElementById("playbackPhotoData");
   if(!box||!item)return;
+  // Never reopen a detail/photo card for a customer already in the hidden list.
+  if(oyonIsRealizationHidden(item)){
+    box.classList.remove("is-visible");box.style.display="none";
+    if(img){img.removeAttribute("src");img.style.display="none";}
+    if(data){data.hidden=true;data.textContent="";}
+    if(caption)caption.textContent="";
+    return;
+  }
   oyonEnsureHiddenRealizationUI();
   const row=item.row||{},name=String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan"),id=String(getMappedValue(row,"IDPEL")||row.IDPEL||"-"),meter=String(getNoMeter(row)||"-");
   if(data){
@@ -4938,6 +4946,14 @@ async function v142ShowPlaybackCustomerCard(item){
     const identity=oyonCustomerPhotoIdentity(row);
     let blob=await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"house"));let label="Foto rumah pelanggan";
     if(!blob){blob=await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"meter"));label="Foto meter pelanggan";}
+    // A photo read may finish after the user hides this customer; discard stale async results.
+    if(oyonIsRealizationHidden(item)){
+      box.classList.remove("is-visible");box.style.display="none";
+      if(img){img.removeAttribute("src");img.style.display="none";}
+      if(data){data.hidden=true;data.textContent="";}
+      if(caption)caption.textContent="";
+      return;
+    }
     if(blob&&img){if(v13PlaybackPhotoObjectUrl)URL.revokeObjectURL(v13PlaybackPhotoObjectUrl);v13PlaybackPhotoObjectUrl=URL.createObjectURL(blob);img.src=v13PlaybackPhotoObjectUrl;img.style.display="block";if(caption)caption.textContent=label;}
     else if(caption)caption.textContent="Foto pelanggan belum tersedia";
   }catch(err){console.warn("Foto pelanggan gagal dimuat ke kartu playback",err);if(caption)caption.textContent="Foto pelanggan tidak dapat dibaca";}
