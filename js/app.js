@@ -4653,8 +4653,9 @@ function oyonRenderHiddenRealizations(){
         await oyonLocalPut(OYON_HIDDEN_REALIZATION_KEY,next);
         oyonHiddenRealizations=next;
         oyonRenderHiddenRealizations();
-        if(v13RealizationModeActive)showRealizationOnMap();
-        showToast("✅ Marker pelanggan ditampilkan kembali.");
+        // Rebuild only the visible realization layer while preserving the user's exact map view.
+        if(v13RealizationModeActive)showRealizationOnMap({fitBounds:false});
+        showToast("✅ Marker pelanggan ditampilkan kembali di lokasi semula.");
       }catch(error){showToast("Gagal memperbarui daftar sembunyi: "+String(error?.message||error));}
     });
     row.append(meta,show);list.appendChild(row);
@@ -4923,14 +4924,19 @@ async function v142ShowPlaybackCustomerCard(item){
         if(img){img.removeAttribute("src");img.style.display="none";}
         if(data){data.hidden=true;data.textContent="";}
         if(caption)caption.textContent="";
-        // Rebuild the realization layer immediately and close any stale detail/photo card.
-        showRealizationOnMap();
+        // Remove the selected marker from the actual child layers, then rebuild the
+        // realization layer without changing center/zoom. map.eachLayer only sees the
+        // parent LayerGroup, so it cannot remove these child markers directly.
+        if(v13RealizationLayer&&typeof v13RealizationLayer.eachLayer==="function"){
+          const hiddenId=String(id).replace(/\D/g,"");
+          v13RealizationLayer.eachLayer(layer=>{
+            const layerKey=String(layer.options?.oyonCompletionKey||"");
+            const layerId=String(layer.options?.oyonIdpel||"").replace(/\D/g,"");
+            if(layerKey===key||(hiddenId&&layerId===hiddenId))v13RealizationLayer.removeLayer(layer);
+          });
+        }
+        showRealizationOnMap({fitBounds:false});
         const detail=document.getElementById("detailPanel");if(detail)detail.classList.remove("open","is-visible");
-        // Remove any stale copy of this customer's marker from the active realization layer.
-        if(v13RealizationLayer)map?.eachLayer?.(layer=>{
-          if(layer===v13RealizationLayer)return;
-          if(layer.options?.oyonCompletionKey===key)v13RealizationLayer.removeLayer(layer);
-        });
         oyonRenderHiddenRealizations();
         showToast("🙈 Pelanggan disembunyikan dari peta Realisasi.");
       }catch(error){showToast("Gagal menyimpan daftar sembunyi: "+String(error?.message||error));}
@@ -4959,8 +4965,9 @@ async function v142ShowPlaybackCustomerCard(item){
   }catch(err){console.warn("Foto pelanggan gagal dimuat ke kartu playback",err);if(caption)caption.textContent="Foto pelanggan tidak dapat dibaca";}
 }
 
-function showRealizationOnMap(){
+function showRealizationOnMap(options={}){
   if(typeof map==="undefined"||typeof L==="undefined")return;
+  const shouldFitBounds=options.fitBounds!==false;
   pauseRouteHistory();
   if(v13RealizationLayer)map.removeLayer(v13RealizationLayer);
   if(clusterGroup&&map.hasLayer(clusterGroup))map.removeLayer(clusterGroup);
@@ -4979,8 +4986,10 @@ function showRealizationOnMap(){
     });
     bounds.push([lat,lon]);
   });
-  if(bounds.length){map.fitBounds(L.latLngBounds(bounds).pad(.15));showToast(`${bounds.length} pelanggan selesai ditampilkan. Yang belum selesai disembunyikan.`);}
-  else showToast("Belum ada pelanggan selesai dengan GPS realisasi pada tanggal ini.");
+  if(bounds.length){
+    if(shouldFitBounds)map.fitBounds(L.latLngBounds(bounds).pad(.15));
+    if(shouldFitBounds)showToast(`${bounds.length} pelanggan selesai ditampilkan. Yang belum selesai disembunyikan.`);
+  } else if(shouldFitBounds)showToast("Belum ada pelanggan selesai dengan GPS realisasi pada tanggal ini.");
   updateRealizationSummary();
 }
 function v13RouteSegments(){
