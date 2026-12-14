@@ -996,6 +996,10 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 
 
 function v14MinimizeOverlaysAfterMapTap(){
+  // Empty-map taps dismiss every floating menu/card, including the hidden-customer list.
+  document.querySelectorAll("details[open]").forEach(el=>{el.open=false;});
+  const hiddenPanel=document.getElementById("oyonHiddenRealizationPanel");
+  if(hiddenPanel){hiddenPanel.style.display="none";hiddenPanel.classList.remove("is-minimized");}
   const ui=document.getElementById("uiBar");
   if(ui&&!ui.classList.contains("minimized")){
     ui.classList.add("minimized");
@@ -1012,10 +1016,8 @@ function v14MinimizeOverlaysAfterMapTap(){
     const b=document.getElementById("monitoringMinBtn");if(b){b.textContent="＋";b.setAttribute("aria-expanded","false");}
   }
   const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");
-  const hiddenPanel=document.getElementById("oyonHiddenRealizationPanel");
   const isRealization=document.body.classList.contains("oyon-realization-active");
   if(hiddenToggle)hiddenToggle.style.display=isRealization?"block":"none";
-  if(hiddenPanel&&!isRealization)hiddenPanel.style.display="none";
   const photo=document.getElementById("playbackPhotoBox");
   if(photo){photo.classList.remove("is-visible");photo.style.display="none";}
   const video=document.getElementById("realizationQuickBar");
@@ -4927,14 +4929,22 @@ async function v142ShowPlaybackCustomerCard(item){
         // Remove the selected marker from the actual child layers, then rebuild the
         // realization layer without changing center/zoom. map.eachLayer only sees the
         // parent LayerGroup, so it cannot remove these child markers directly.
-        if(v13RealizationLayer&&typeof v13RealizationLayer.eachLayer==="function"){
-          const hiddenId=String(id).replace(/\D/g,"");
-          v13RealizationLayer.eachLayer(layer=>{
+        const hiddenId=String(id).replace(/\D/g,"");
+        // Remove every matching visual marker recursively, including stale duplicates
+        // outside the current realization LayerGroup (e.g. legacy/cluster overlays).
+        const removeMatching=(container)=>{
+          if(!container||typeof container.eachLayer!=="function")return;
+          container.eachLayer(layer=>{
             const layerKey=String(layer.options?.oyonCompletionKey||"");
             const layerId=String(layer.options?.oyonIdpel||"").replace(/\D/g,"");
-            if(layerKey===key||(hiddenId&&layerId===hiddenId))v13RealizationLayer.removeLayer(layer);
+            if(layerKey===key||(hiddenId&&layerId===hiddenId)){
+              if(typeof container.removeLayer==="function")container.removeLayer(layer);
+              return;
+            }
+            if(typeof layer.eachLayer==="function")removeMatching(layer);
           });
-        }
+        };
+        removeMatching(map);
         showRealizationOnMap({fitBounds:false});
         const detail=document.getElementById("detailPanel");if(detail)detail.classList.remove("open","is-visible");
         oyonRenderHiddenRealizations();
