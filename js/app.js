@@ -169,16 +169,16 @@ function oyonIsRealizationHidden(item){
   const row=item?.row||item||{};
   const identity=String(item?.identity||completionIdentity(row)||"").trim();
   const rawIdpel=getMappedValue(row,"IDPEL")||row.IDPEL||row.idpel||row["Idpel"]||"";
-  const idpel=String(rawIdpel).replace(/\\D/g,"");
-  const meter=String(getNoMeter(row)||row.NOMETER||row.nometer||"").replace(/\\D/g,"");
+  const idpel=String(rawIdpel).replace(/\D/g,"");
+  const meter=String(getNoMeter(row)||row.NOMETER||row.nometer||"").replace(/\D/g,"");
   const completedRaw=item?.completedAt||item?.timestamp||"";
   const derivedDay=completedRaw?localDateTimeParts(new Date(completedRaw)).dayKey:"";
   const dayKey=String(item?.dayKey||derivedDay||"").trim();
   if(!dayKey)return false;
   return Object.values(oyonHiddenRealizations||{}).some(entry=>{
     if(String(entry?.dayKey||"").trim()!==dayKey)return false;
-    const hiddenId=String(entry?.idpel||"").replace(/\\D/g,"");
-    const hiddenMeter=String(entry?.meter||"").replace(/\\D/g,"");
+    const hiddenId=String(entry?.idpel||"").replace(/\D/g,"");
+    const hiddenMeter=String(entry?.meter||"").replace(/\D/g,"");
     if(idpel&&hiddenId&&idpel===hiddenId)return true;
     return !!(identity&&entry?.identity&&identity===String(entry.identity).trim()&&meter&&hiddenMeter===meter);
   });
@@ -4637,7 +4637,7 @@ function oyonEnsureHiddenRealizationUI(){
   document.body.append(toggle,panel);
   const searchInput=panel.querySelector("#oyonRealizationSearchInput");
   const searchButton=panel.querySelector("#oyonRealizationSearchBtn");
-  if(searchInput)searchInput.addEventListener("input",()=>{searchInput.value=searchInput.value.replace(/\\D/g,"");});
+  if(searchInput)searchInput.addEventListener("input",()=>{searchInput.value=searchInput.value.replace(/\D/g,"");});
   if(searchButton)searchButton.addEventListener("click",oyonRenderRealizationSearch);
   if(searchInput)searchInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();oyonRenderRealizationSearch();}});
   toggle.addEventListener("click",()=>{panel.style.display=panel.style.display==="block"?"none":"block";oyonRenderHiddenRealizations();});
@@ -4651,7 +4651,7 @@ function oyonRenderRealizationSearch(){
   const input=document.getElementById("oyonRealizationSearchInput");
   const results=document.getElementById("oyonRealizationSearchResults");
   if(!input||!results)return;
-  const query=String(input.value||"").replace(/\\D/g,"");
+  const query=String(input.value||"").replace(/\D/g,"");
   results.textContent="";
   if(query.length<4){
     const hint=document.createElement("div");hint.className="search-empty";hint.textContent="Masukkan minimal 4 angka No. Meter atau IDPEL.";results.appendChild(hint);return;
@@ -4659,8 +4659,8 @@ function oyonRenderRealizationSearch(){
   const matches=v13CompletedForDate().filter(item=>{
     if(!v13ValidActual(item))return false;
     const row=item.row||{};
-    const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||"").replace(/\\D/g,"");
-    const meter=String(getNoMeter(row)||"").replace(/\\D/g,"");
+    const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||"").replace(/\D/g,"");
+    const meter=String(getNoMeter(row)||"").replace(/\D/g,"");
     return idpel.includes(query)||meter.includes(query);
   }).slice(0,25);
   if(!matches.length){
@@ -4921,8 +4921,8 @@ function v13AttachCustomerPhotosToPopup(marker,item){
 
 function searchRealizationCustomers(){
   const input=document.getElementById("realizationSearchInput"),host=document.getElementById("realizationSearchResults");if(!input||!host)return;
-  const key=String(input.value||"").replace(/\\D/g,"");if(key.length<4){showToast("Masukkan minimal 4 digit IDPEL atau nomor meter");return;}
-  const rows=v131AllCompletedRecords().filter(x=>x.dayKey===v13SelectedDate()).filter(x=>{const row=x.row||{};const id=String(getMappedValue(row,"IDPEL")||row.IDPEL||"").replace(/\\D/g,""),meter=String(getNoMeter(row)||"").replace(/\\D/g,"");return id.endsWith(key)||meter.endsWith(key)||id.includes(key)||meter.includes(key);});
+  const key=String(input.value||"").replace(/\D/g,"");if(key.length<4){showToast("Masukkan minimal 4 digit IDPEL atau nomor meter");return;}
+  const rows=v131AllCompletedRecords().filter(x=>x.dayKey===v13SelectedDate()).filter(x=>{const row=x.row||{};const id=String(getMappedValue(row,"IDPEL")||row.IDPEL||"").replace(/\D/g,""),meter=String(getNoMeter(row)||"").replace(/\D/g,"");return id.endsWith(key)||meter.endsWith(key)||id.includes(key)||meter.includes(key);});
   if(!rows.length){host.innerHTML='<div style="padding:8px;color:#64748b">Tidak ditemukan pada tanggal ini.</div>';return;}
   host.innerHTML=rows.slice(0,20).map((x,i)=>`<button type="button" data-real-index="${i}" style="display:block;width:100%;text-align:left;padding:8px;border:0;border-bottom:1px solid #dbe3ec;background:transparent;color:inherit"><b>${String(getMappedValue(x.row||{},"NAMA")||x.row?.NAMA||"Pelanggan").replace(/[<>]/g,"")}</b><br><small>IDPEL ${String(x.row?.IDPEL||"-").replace(/[<>]/g,"")} • Meter ${String(getNoMeter(x.row||{})||"-").replace(/[<>]/g,"")}</small></button>`).join("");
   host.querySelectorAll("[data-real-index]").forEach(btn=>btn.addEventListener("click",()=>{const item=rows[Number(btn.dataset.realIndex)],lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);if(Number.isFinite(lat)&&Number.isFinite(lon)){map.flyTo([lat,lon],19,{duration:.7});v142ShowPlaybackCustomerCard(item);}}));
@@ -4967,7 +4967,7 @@ async function v142ShowPlaybackCustomerCard(item){
       const key=v14CompletionEventKey(item);
       if(!key){showToast("Pelanggan ini tidak memiliki identitas realisasi yang valid.");return;}
       const hiddenDayKey=String(item.dayKey||(item.completedAt?localDateTimeParts(new Date(item.completedAt)).dayKey:"")||"");
-      oyonHiddenRealizations[key]={key,identity:String(item.identity||completionIdentity(row)),dayKey:hiddenDayKey,name,idpel:String(id).replace(/\\D/g,""),meter:String(meter).replace(/\\D/g,""),hiddenAt:new Date().toISOString()};
+      oyonHiddenRealizations[key]={key,identity:String(item.identity||completionIdentity(row)),dayKey:hiddenDayKey,name,idpel:String(id).replace(/\D/g,""),meter:String(meter).replace(/\D/g,""),hiddenAt:new Date().toISOString()};
       try{
         await oyonSaveHiddenRealizations();
         box.classList.remove("is-visible");box.style.display="none";
