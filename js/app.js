@@ -4618,20 +4618,68 @@ function oyonEnsureHiddenRealizationUI(){
     #oyonHiddenRealizationPanel .oyon-hidden-row{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid #cbd9e6}
     #oyonHiddenRealizationPanel .oyon-hidden-row .meta{flex:1;min-width:0}
     #oyonHiddenRealizationPanel .oyon-hidden-row button{border:0;border-radius:10px;background:#2563eb;color:#fff;padding:9px 12px;font-weight:700}
+    #oyonHiddenRealizationSearch{border-top:2px solid #cbd9e6;margin-top:10px;padding:14px 2px 4px}
+    #oyonHiddenRealizationSearch .search-title{font-weight:800;margin-bottom:9px;color:#10243b}
+    #oyonHiddenRealizationSearch .search-controls{display:flex;gap:8px}
+    #oyonHiddenRealizationSearch input{flex:1;min-width:0;border:1px solid #9ab5ca;border-radius:11px;padding:11px 12px;font-size:15px;background:#fff;color:#102033}
+    #oyonHiddenRealizationSearch button{border:0;border-radius:11px;background:#2563eb;color:#fff;padding:10px 14px;font-weight:800}
+    #oyonHiddenRealizationSearch .search-results{display:grid;gap:7px;margin-top:9px}
+    #oyonHiddenRealizationSearch .search-result{display:flex;align-items:center;gap:8px;justify-content:space-between;background:#fff;border:1px solid #d2dfeb;border-radius:10px;padding:9px}
+    #oyonHiddenRealizationSearch .search-result .meta{min-width:0;overflow-wrap:anywhere;font-size:13px}
+    #oyonHiddenRealizationSearch .search-empty{font-size:13px;color:#64748b;padding:8px 2px}
     #oyonHiddenRealizationPanel.is-minimized .oyon-hidden-body{display:none}
   `;
   document.head.appendChild(style);
   const isRealization=document.body.classList.contains("oyon-realization-active");
   const toggle=document.createElement("button");toggle.id="oyonHiddenRealizationToggle";toggle.type="button";toggle.textContent="🙈 Sembunyi (0)";toggle.style.display=isRealization?"block":"none";
   const panel=document.createElement("section");panel.id="oyonHiddenRealizationPanel";panel.style.display="none";
-  panel.innerHTML='<div class="oyon-hidden-head"><span>🙈 Daftar Sembunyi</span><button type="button" id="oyonHiddenRealizationMin" aria-label="Minimalkan daftar">−</button></div><div class="oyon-hidden-body" id="oyonHiddenRealizationList"></div>';
+  panel.innerHTML='<div class="oyon-hidden-head"><span>🙈 Daftar Sembunyi</span><button type="button" id="oyonHiddenRealizationMin" aria-label="Minimalkan daftar">−</button></div><div class="oyon-hidden-body"><div id="oyonHiddenRealizationList"></div><div id="oyonHiddenRealizationSearch"><div class="search-title">🔎 Cari Pelanggan Realisasi</div><div class="search-controls"><input id="oyonRealizationSearchInput" type="search" inputmode="numeric" autocomplete="off" placeholder="Masukkan No. Meter / IDPEL"><button type="button" id="oyonRealizationSearchBtn">Cari</button></div><div class="search-results" id="oyonRealizationSearchResults"></div></div></div>';
   document.body.append(toggle,panel);
+  const searchInput=panel.querySelector("#oyonRealizationSearchInput");
+  const searchButton=panel.querySelector("#oyonRealizationSearchBtn");
+  if(searchInput)searchInput.addEventListener("input",()=>{searchInput.value=searchInput.value.replace(/\\D/g,"");});
+  if(searchButton)searchButton.addEventListener("click",oyonRenderRealizationSearch);
+  if(searchInput)searchInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();oyonRenderRealizationSearch();}});
   toggle.addEventListener("click",()=>{panel.style.display=panel.style.display==="block"?"none":"block";oyonRenderHiddenRealizations();});
   panel.querySelector("#oyonHiddenRealizationMin").addEventListener("click",()=>{
     panel.classList.toggle("is-minimized");
     panel.querySelector("#oyonHiddenRealizationMin").textContent=panel.classList.contains("is-minimized")?"+":"−";
   });
   oyonRenderHiddenRealizations();
+}
+function oyonRenderRealizationSearch(){
+  const input=document.getElementById("oyonRealizationSearchInput");
+  const results=document.getElementById("oyonRealizationSearchResults");
+  if(!input||!results)return;
+  const query=String(input.value||"").replace(/\\D/g,"");
+  results.textContent="";
+  if(query.length<4){
+    const hint=document.createElement("div");hint.className="search-empty";hint.textContent="Masukkan minimal 4 angka No. Meter atau IDPEL.";results.appendChild(hint);return;
+  }
+  const matches=v13CompletedForDate().filter(item=>{
+    if(!v13ValidActual(item))return false;
+    const row=item.row||{};
+    const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||"").replace(/\\D/g,"");
+    const meter=String(getNoMeter(row)||"").replace(/\\D/g,"");
+    return idpel.includes(query)||meter.includes(query);
+  }).slice(0,25);
+  if(!matches.length){
+    const empty=document.createElement("div");empty.className="search-empty";empty.textContent="Pelanggan tidak ditemukan pada rentang tanggal Realisasi yang dipilih.";results.appendChild(empty);return;
+  }
+  matches.forEach(item=>{
+    const row=item.row||{},name=String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan");
+    const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||"-"),meter=String(getNoMeter(row)||"-");
+    const result=document.createElement("div");result.className="search-result";
+    const meta=document.createElement("div");meta.className="meta";meta.textContent=name+" · IDPEL "+idpel+" · Meter "+meter;
+    const view=document.createElement("button");view.type="button";view.textContent="Lihat";
+    view.addEventListener("click",()=>{
+      const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);
+      if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+      map.setView([lat,lon],Math.max(Number(map.getZoom())||0,17),{animate:true});
+      v142ShowPlaybackCustomerCard(item);
+    });
+    result.append(meta,view);results.appendChild(result);
+  });
 }
 function oyonRenderHiddenRealizations(){
   const toggle=document.getElementById("oyonHiddenRealizationToggle");
