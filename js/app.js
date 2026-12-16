@@ -1019,7 +1019,10 @@ function v14MinimizeOverlaysAfterMapTap(){
   const isRealization=document.body.classList.contains("oyon-realization-active");
   if(hiddenToggle)hiddenToggle.style.display=isRealization?"block":"none";
   const searchBox=document.getElementById("oyonRealizationSearchBox");
-  if(searchBox)searchBox.style.display=isRealization?"block":"none";
+  if(searchBox){
+    searchBox.style.display=isRealization?"block":"none";
+    if(isRealization){searchBox.classList.add("is-minimized");const min=searchBox.querySelector("#oyonRealizationSearchMin");if(min)min.textContent="🔎 Cari";}
+  }
   const photo=document.getElementById("playbackPhotoBox");
   if(photo){photo.classList.remove("is-visible");photo.style.display="none";}
   const video=document.getElementById("realizationQuickBar");
@@ -4568,6 +4571,7 @@ function closeRealizationPanel(){
   v14SetPage("tagging");
   const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");if(hiddenToggle)hiddenToggle.style.display="none";
   const hiddenPanel=document.getElementById("oyonHiddenRealizationPanel");if(hiddenPanel)hiddenPanel.style.display="none";
+  const searchBox=document.getElementById("oyonRealizationSearchBox");if(searchBox){searchBox.style.display="none";searchBox.classList.remove("is-minimized");}
   document.body.classList.remove("oyon-realization-active");
   const uiBar=document.getElementById("uiBar");
   if(uiBar){uiBar.classList.remove("minimized");const toggle=document.getElementById("toggleBtn");if(toggle)toggle.textContent="−";}
@@ -4621,9 +4625,13 @@ function oyonEnsureHiddenRealizationUI(){
     #oyonHiddenRealizationPanel .oyon-hidden-row .meta{flex:1;min-width:0}
     #oyonHiddenRealizationPanel .oyon-hidden-row button{border:0;border-radius:10px;background:#2563eb;color:#fff;padding:9px 12px;font-weight:700}
     #oyonRealizationSearchBox{position:fixed;z-index:14000;right:14px;top:calc(env(safe-area-inset-top,0px) + 138px);width:min(270px,calc(100vw - 28px));padding:9px;background:#10243b;border:1px solid #48617d;border-radius:14px;box-shadow:0 5px 18px #0005;display:none}
-    #oyonRealizationSearchBox .search-controls{display:flex;gap:6px}
+    #oyonRealizationSearchBox .search-controls{display:flex;gap:6px;align-items:center}
     #oyonRealizationSearchBox input{width:0;min-width:0;flex:1;border:1px solid #9ab5ca;border-radius:9px;padding:10px 9px;font-size:14px;background:#fff;color:#102033}
     #oyonRealizationSearchBox button{border:0;border-radius:9px;background:#2563eb;color:#fff;padding:9px 12px;font-weight:800;white-space:nowrap}
+    #oyonRealizationSearchBox .search-minimize{background:#334b66;padding:9px 10px;min-width:38px}
+    #oyonRealizationSearchBox.is-minimized{width:auto;padding:5px}
+    #oyonRealizationSearchBox.is-minimized input,#oyonRealizationSearchBox.is-minimized #oyonRealizationSearchBtn,#oyonRealizationSearchBox.is-minimized .search-results{display:none}
+    #oyonRealizationSearchBox.is-minimized .search-minimize{background:#2563eb;padding:8px 12px}
     #oyonRealizationSearchBox .search-results{display:grid;gap:6px;margin-top:7px;max-height:32vh;overflow:auto}
     #oyonRealizationSearchBox .search-result{display:flex;align-items:center;gap:7px;justify-content:space-between;background:#fff;border:1px solid #d2dfeb;border-radius:9px;padding:8px;color:#102033}
     #oyonRealizationSearchBox .search-result .meta{min-width:0;overflow-wrap:anywhere;font-size:12px}
@@ -4636,12 +4644,18 @@ function oyonEnsureHiddenRealizationUI(){
   const panel=document.createElement("section");panel.id="oyonHiddenRealizationPanel";panel.style.display="none";
   panel.innerHTML='<div class="oyon-hidden-head"><span>🙈 Daftar Sembunyi</span><button type="button" id="oyonHiddenRealizationMin" aria-label="Minimalkan daftar">−</button></div><div class="oyon-hidden-body"><div id="oyonHiddenRealizationList"></div></div>';
   const searchBox=document.createElement("section");searchBox.id="oyonRealizationSearchBox";
-  searchBox.innerHTML='<div class="search-controls"><input id="oyonRealizationSearchInput" type="search" inputmode="numeric" autocomplete="off" placeholder="🔎 Cari No. Meter / IDPEL"><button type="button" id="oyonRealizationSearchBtn">Cari</button></div><div class="search-results" id="oyonRealizationSearchResults"></div>';
+  searchBox.innerHTML='<div class="search-controls"><input id="oyonRealizationSearchInput" type="search" inputmode="numeric" autocomplete="off" placeholder="🔎 Cari No. Meter / IDPEL"><button type="button" id="oyonRealizationSearchBtn">Cari</button><button type="button" class="search-minimize" id="oyonRealizationSearchMin" aria-label="Minimalkan pencarian">−</button></div><div class="search-results" id="oyonRealizationSearchResults"></div>';
   document.body.append(toggle,panel,searchBox);
   const searchInput=searchBox.querySelector("#oyonRealizationSearchInput");
   const searchButton=searchBox.querySelector("#oyonRealizationSearchBtn");
   if(searchInput)searchInput.addEventListener("input",()=>{searchInput.value=searchInput.value.replace(/\D/g,"");});
   if(searchButton)searchButton.addEventListener("click",oyonRenderRealizationSearch);
+  const searchMin=searchBox.querySelector("#oyonRealizationSearchMin");
+  if(searchMin)searchMin.addEventListener("click",()=>{
+    searchBox.classList.toggle("is-minimized");
+    searchMin.textContent=searchBox.classList.contains("is-minimized")?"🔎 Cari":"−";
+    searchMin.setAttribute("aria-label",searchBox.classList.contains("is-minimized")?"Buka pencarian":"Minimalkan pencarian");
+  });
   if(searchInput)searchInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();oyonRenderRealizationSearch();}});
   toggle.addEventListener("click",()=>{panel.style.display=panel.style.display==="block"?"none":"block";oyonRenderHiddenRealizations();});
   panel.querySelector("#oyonHiddenRealizationMin").addEventListener("click",()=>{
