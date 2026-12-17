@@ -4554,6 +4554,10 @@ function openRealizationPanel(){
   if(uiBar){uiBar.classList.add("minimized");const toggle=document.getElementById("toggleBtn");if(toggle)toggle.textContent="＋";}
   const p=document.getElementById("realizationPanel");if(p)p.style.display="block";
   const quick = document.getElementById("realizationQuickBar"); if (quick) quick.style.display = "flex";
+  // Search control must be initialized and visible immediately on entering Realisasi,
+  // not lazily after the first customer marker/card is tapped.
+  const realizationSearch=document.getElementById("oyonRealizationSearchBox");
+  if(realizationSearch){realizationSearch.style.display="block";realizationSearch.classList.add("is-minimized");const min=realizationSearch.querySelector("#oyonRealizationSearchMin");if(min)min.textContent="🔎 Cari";}
   const bottomNav = document.getElementById("oyonBottomNav"); if (bottomNav) bottomNav.style.display = "none";
   const d=document.getElementById("realizationDate");
   // Saat masuk Realisasi, mulai selalu dari tanggal lokal hari ini.
@@ -4637,6 +4641,10 @@ function oyonEnsureHiddenRealizationUI(){
     #oyonRealizationSearchBox .search-result .meta{min-width:0;overflow-wrap:anywhere;font-size:12px}
     #oyonRealizationSearchBox .search-empty{font-size:12px;color:#eaf4ff;padding:6px 2px}
     #oyonHiddenRealizationPanel.is-minimized .oyon-hidden-body{display:none}
+    #oyonPhotoLightbox{position:fixed;inset:0;z-index:30000;background:#000e;display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+    #oyonPhotoLightbox.is-open{display:flex}
+    #oyonPhotoLightbox img{max-width:100%;max-height:88vh;object-fit:contain;border-radius:12px;user-select:none;-webkit-user-select:none}
+    #oyonPhotoLightbox button{position:absolute;right:16px;top:calc(env(safe-area-inset-top,0px) + 12px);width:44px;height:44px;border:0;border-radius:50%;background:#10243b;color:#fff;font-size:26px;font-weight:800}
   `;
   document.head.appendChild(style);
   const isRealization=document.body.classList.contains("oyon-realization-active");
@@ -4646,6 +4654,15 @@ function oyonEnsureHiddenRealizationUI(){
   const searchBox=document.createElement("section");searchBox.id="oyonRealizationSearchBox";
   searchBox.innerHTML='<div class="search-controls"><input id="oyonRealizationSearchInput" type="search" inputmode="numeric" autocomplete="off" placeholder="🔎 Cari No. Meter / IDPEL"><button type="button" id="oyonRealizationSearchBtn">Cari</button><button type="button" class="search-minimize" id="oyonRealizationSearchMin" aria-label="Minimalkan pencarian">−</button></div><div class="search-results" id="oyonRealizationSearchResults"></div>';
   document.body.append(toggle,panel,searchBox);
+  const lightbox=document.createElement("div");lightbox.id="oyonPhotoLightbox";lightbox.innerHTML='<button type="button" aria-label="Tutup foto">×</button><img alt="Foto rumah pelanggan diperbesar">';
+  document.body.appendChild(lightbox);
+  const lightboxImg=lightbox.querySelector("img");
+  const closeLightbox=()=>lightbox.classList.remove("is-open");
+  lightbox.querySelector("button").addEventListener("click",closeLightbox);
+  lightbox.addEventListener("click",event=>{if(event.target===lightbox)closeLightbox();});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape")closeLightbox();});
+  const cardPhoto=document.getElementById("playbackPhotoImage");
+  if(cardPhoto){cardPhoto.style.cursor="zoom-in";cardPhoto.addEventListener("click",event=>{event.stopPropagation();if(cardPhoto.src){lightboxImg.src=cardPhoto.src;lightbox.classList.add("is-open");}});}
   const searchInput=searchBox.querySelector("#oyonRealizationSearchInput");
   const searchButton=searchBox.querySelector("#oyonRealizationSearchBtn");
   if(searchInput)searchInput.addEventListener("input",()=>{searchInput.value=searchInput.value.replace(/\D/g,"");});
