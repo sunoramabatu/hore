@@ -270,15 +270,34 @@
       const startDate=String(selectedRange.start||selectedDate),endDate=String(selectedRange.end||startDate);
       if(!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!/^\d{4}-\d{2}-\d{2}$/.test(endDate))throw new Error("Pilih rentang tanggal pada kalender Realisasi.");
       const rangeStart=startDate<=endDate?startDate:endDate,rangeEnd=startDate<=endDate?endDate:startDate;
-      const allSessions=Array.isArray(v13RouteSessions)?v13RouteSessions:[];
-      const sessions=allSessions.filter(s=>{const day=String(s.dayKey||(typeof v131MonitoringDayKey==="function"?v131MonitoringDayKey(s):"")||"");return day>=rangeStart&&day<=rangeEnd;}).map((s,i)=>{
-        const dayKey=String(s.dayKey||(typeof v131MonitoringDayKey==="function"?v131MonitoringDayKey(s):"")||"");
-        const pts=(s.points||[]).map((p,j)=>({lat:Number(p.lat),lon:Number(p.lon),time:timestamp(p),sourceIndex:j,originalTime:timestamp(p),dayKey}))
-          .filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.time!==null)
+      // Ambil sesi GPS dari seluruh sumber lokal. Backup lengkap dapat memulihkan
+      // IndexedDB tanpa mengisi localStorage lama, jadi jangan hanya membaca variabel memori.
+      const routeCandidates=[...(Array.isArray(v13RouteSessions)?v13RouteSessions:[])];
+      try{const saved=await oyonLocalGet("routeSessions");if(Array.isArray(saved))routeCandidates.push(...saved);}catch(e){console.warn("[Video] IndexedDB routeSessions tidak terbaca",e);}
+      try{const legacy=JSON.parse(localStorage.getItem("oyon_route_sessions_v1")||"[]");if(Array.isArray(legacy))routeCandidates.push(...legacy);}catch(e){}
+      if(v13ActiveRoute&&Array.isArray(v13ActiveRoute.points)&&v13ActiveRoute.points.length)routeCandidates.push(v13ActiveRoute);
+      const routeMap=new Map();
+      routeCandidates.forEach((session,i)=>{
+        if(!session||!Array.isArray(session.points)||!session.points.length)return;
+        const pts=session.points.map((p,j)=>({lat:Number(p.lat),lon:Number(p.lon),time:timestamp(p),sourceIndex:j,originalTime:timestamp(p)}))
+          .filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.time!==null&&p.lat>=-90&&p.lat<=90&&p.lon>=-180&&p.lon<=180)
           .sort((a,b)=>a.time-b.time);
-        return {id:String(s.id||`session_${i}`),dayKey,points:pts};
-      }).filter(s=>s.points.length);
-      if(!sessions.length)throw new Error("Tidak ditemukan rekaman GPS pada rentang tanggal video ini.");
+        if(!pts.length)return;
+        const pointDays=[...new Set(pts.map(p=>new Date(p.time).toISOString().slice(0,10)))];
+        const declaredDay=String(session.dayKey||(typeof v131MonitoringDayKey==="function"?v131MonitoringDayKey(session):"")||"");
+        // Use the actual GPS timestamps if a stale/malformed dayKey disagrees.
+        const matchingPoints=pts.filter(p=>{const day=new Date(p.time).toISOString().slice(0,10);return day>=rangeStart&&day<=rangeEnd;});
+        const usePoints=matchingPoints.length?matchingPoints:(declaredDay>=rangeStart&&declaredDay<=rangeEnd?pts:[]);
+        if(!usePoints.length)return;
+        const dayKey=declaredDay>=rangeStart&&declaredDay<=rangeEnd?declaredDay:new Date(usePoints[0].time).toISOString().slice(0,10);
+        const key=String(session.id||"")+"|"+usePoints.length+"|"+usePoints[0].time+"|"+usePoints[usePoints.length-1].time;
+        if(!routeMap.has(key))routeMap.set(key,{id:String(session.id||`session_${i}`),dayKey,points:usePoints.map(p=>({...p,dayKey}))});
+      });
+      const sessions=[...routeMap.values()];
+      if(!sessions.length){
+        const available=[...new Set(routeCandidates.flatMap(session=>(session?.points||[]).map(point=>{const t=timestamp(point);return t===null?"":new Date(t).toISOString().slice(0,10);})).filter(Boolean))].sort();
+        throw new Error("Tidak ditemukan GPS pada rentang "+rangeStart+" s.d. "+rangeEnd+". Tanggal GPS tersedia: "+(available.length?available.join(", "):"tidak ada sesi di penyimpanan lokal")+". Periksa pilihan tanggal kalender.");
+      }
       showProgress(10,"Menyiapkan sesi GPS…",`${sessions.length} sesi perjalanan ditemukan`);
       const customerRows=(typeof v131AllCompletedRecords==="function"?v131AllCompletedRecords():[])
         .filter(x=>String(x.dayKey||"")>=rangeStart&&String(x.dayKey||"")<=rangeEnd&&v13ValidActual(x));
@@ -329,13 +348,28 @@
           }).addTo(map);
           const loaded=await Promise.race([
             new Promise(resolve=>satelliteLayer.once("load",()=>resolve(true))),
-            new Promise(resolve=>setTimeout(()=>resolve(false),2200))
+            new Promise(resolve=>setTimeout(()=>resolve(false),8000))
           ]);
           if(!loaded){map.removeLayer(satelliteLayer);satelliteLayer=null;}
         }catch(e){if(satelliteLayer&&map.hasLayer(satelliteLayer))map.removeLayer(satelliteLayer);satelliteLayer=null;}
         await new Promise(r=>setTimeout(r,350));
+        // Tunggu tile peta benar-benar selesai dimuat sebelum screenshot.
+        // Di Android jaringan lambat sering membuat screenshot terlalu dini (hanya latar abu-abu).
+        const tileDeadline=Date.now()+6500;
+        while(Date.now()<tileDeadline){
+          const tiles=[...map.getContainer().querySelectorAll(".leaflet-tile")];
+          const loadedTiles=tiles.filter(tile=>tile.complete&&tile.naturalWidth>0&&tile.naturalHeight>0).length;
+          if(tiles.length&&loadedTiles>=Math.min(4,tiles.length))break;
+          await new Promise(resolve=>setTimeout(resolve,250));
+        }
+        await new Promise(resolve=>setTimeout(resolve,500));
         const captureScale=2;
-        mapShot=await html2canvas(map.getContainer(),{backgroundColor:"#e9e5dd",useCORS:true,allowTaint:false,scale:captureScale,logging:false});
+        const mapContainer=map.getContainer(),mapRect=mapContainer.getBoundingClientRect();
+        if(!(mapRect.width>0&&mapRect.height>0))throw new Error("Area peta sedang tidak terlihat. Buka panel peta lalu ulangi pembuatan video.");
+        mapShot=await html2canvas(mapContainer,{backgroundColor:"#e9e5dd",useCORS:true,allowTaint:false,scale:captureScale,logging:false});
+        if(!mapShot||!(mapShot.width>0&&mapShot.height>0)){
+          throw new Error("Peta belum berhasil dirender untuk video. Periksa koneksi internet sampai tile peta tampil, lalu coba lagi.");
+        }
         showProgress(24,"Peta dan rute siap. Menyiapkan animasi…");
         segments=sessions.map(s=>s.points.map(p=>{const q=map.latLngToContainerPoint([p.lat,p.lon]);return {...p,x:q.x*captureScale,y:q.y*captureScale};}));
         pins=customers.map(c=>{const lat=parseCoordinate(c.item.actualLat),lon=parseCoordinate(c.item.actualLon);if(!Number.isFinite(lat)||!Number.isFinite(lon))return null;
@@ -463,7 +497,11 @@
           return {x:W/2+rx*camZoom,y:H*.53+ry*camZoom*camSquash};
         };
         ctx.save();ctx.translate(W/2,H*.53);ctx.rotate(camAngle);ctx.scale(camZoom,camZoom*camSquash);ctx.translate(-camX,-camY);
-        ctx.drawImage(mapShot,ox,oy,mapW,mapH);
+        if(mapShot&&mapShot.width>0&&mapShot.height>0&&mapW>0&&mapH>0){
+          ctx.drawImage(mapShot,ox,oy,mapW,mapH);
+        }else{
+          ctx.fillStyle="#e9e5dd";ctx.fillRect(ox,oy,Math.max(1,mapW),Math.max(1,mapH));
+        }
         // Track only: separate GPS sessions remain visually disconnected.
         ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#075eea";ctx.lineWidth=7/camZoom;
         ctx.shadowColor="rgba(0,72,220,.68)";ctx.shadowBlur=9/camZoom;

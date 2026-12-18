@@ -72,6 +72,7 @@ function oyonMirrorLocal(key, value) {
 }
 async function oyonRestoreLocalFirstState() {
   try {
+    await oyonLoadHiddenRealizations();
     const saved = await oyonLocalGet("workingRows");
     if (Array.isArray(saved) && saved.length) workingRows = saved;
     const source = await oyonLocalGet("sourceRows");
@@ -145,6 +146,43 @@ async function oyonRestoreLocalFirstState() {
   }
 }
 
+const OYON_HIDDEN_REALIZATION_KEY = "oyon_hidden_realization_v1";
+let oyonHiddenRealizations = {};
+let oyonHiddenRealizationsReady = false;
+async function oyonLoadHiddenRealizations(){
+  try{
+    const saved=await oyonLocalGet(OYON_HIDDEN_REALIZATION_KEY);
+    oyonHiddenRealizations=saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{};
+  }catch(error){
+    console.warn("[OYONID] Daftar sembunyi gagal dibaca dari IndexedDB",error);
+    oyonHiddenRealizations={};
+  }finally{oyonHiddenRealizationsReady=true;}
+}
+async function oyonSaveHiddenRealizations(){
+  await oyonLocalPut(OYON_HIDDEN_REALIZATION_KEY,oyonHiddenRealizations);
+}
+function oyonIsRealizationHidden(item){
+  const key=v14CompletionEventKey(item);
+  if(key&&oyonHiddenRealizations[key])return true;
+  // Legacy/imported completion rows can differ only in time formatting or completionId.
+  // Identity + work date is the stable fallback so a hidden customer cannot reappear.
+  const row=item?.row||item||{};
+  const identity=String(item?.identity||completionIdentity(row)||"").trim();
+  const rawIdpel=getMappedValue(row,"IDPEL")||row.IDPEL||row.idpel||row["Idpel"]||"";
+  const idpel=String(rawIdpel).replace(/\D/g,"");
+  const meter=String(getNoMeter(row)||row.NOMETER||row.nometer||"").replace(/\D/g,"");
+  const completedRaw=item?.completedAt||item?.timestamp||"";
+  const derivedDay=completedRaw?localDateTimeParts(new Date(completedRaw)).dayKey:"";
+  const dayKey=String(item?.dayKey||derivedDay||"").trim();
+  if(!dayKey)return false;
+  return Object.values(oyonHiddenRealizations||{}).some(entry=>{
+    if(String(entry?.dayKey||"").trim()!==dayKey)return false;
+    const hiddenId=String(entry?.idpel||"").replace(/\D/g,"");
+    const hiddenMeter=String(entry?.meter||"").replace(/\D/g,"");
+    if(idpel&&hiddenId&&idpel===hiddenId)return true;
+    return !!(identity&&entry?.identity&&identity===String(entry.identity).trim()&&meter&&hiddenMeter===meter);
+  });
+}
 /* ======================
    GLOBAL STATE
 ====================== */
@@ -284,7 +322,7 @@ function oyonPopulateWorkbookSheetSelector(workbook) {
     oyonSelectedSheetName = "";
     return;
   }
-  (workbook.SheetNames || []).forEach((name, index) => {
+  (workbook.SheetNames || []).filter(name => normalizeHeader(name) !== normalizeHeader("OYONID INTERNAL HIDDEN")).forEach((name, index) => {
     const option = document.createElement("option");
     option.value = name;
     option.textContent = `Sheet ${index + 1} — ${name}`;
@@ -958,6 +996,10 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 
 
 function v14MinimizeOverlaysAfterMapTap(){
+  // Empty-map taps dismiss every floating menu/card, including the hidden-customer list.
+  document.querySelectorAll("details[open]").forEach(el=>{el.open=false;});
+  const hiddenPanel=document.getElementById("oyonHiddenRealizationPanel");
+  if(hiddenPanel){hiddenPanel.style.display="none";hiddenPanel.classList.remove("is-minimized");}
   const ui=document.getElementById("uiBar");
   if(ui&&!ui.classList.contains("minimized")){
     ui.classList.add("minimized");
@@ -973,8 +1015,16 @@ function v14MinimizeOverlaysAfterMapTap(){
     monitoring.classList.add("monitoring-collapsed");
     const b=document.getElementById("monitoringMinBtn");if(b){b.textContent="＋";b.setAttribute("aria-expanded","false");}
   }
+  const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");
+  const isRealization=document.body.classList.contains("oyon-realization-active");
+  if(hiddenToggle)hiddenToggle.style.display=isRealization?"block":"none";
+  const searchBox=document.getElementById("oyonRealizationSearchBox");
+  if(searchBox){
+    searchBox.style.display=isRealization?"block":"none";
+    if(isRealization){searchBox.classList.add("is-minimized");const min=searchBox.querySelector("#oyonRealizationSearchMin");if(min)min.textContent="🔎 Cari";}
+  }
   const photo=document.getElementById("playbackPhotoBox");
-  if(photo)photo.classList.remove("is-visible");
+  if(photo){photo.classList.remove("is-visible");photo.style.display="none";}
   const video=document.getElementById("realizationQuickBar");
   if(video&&video.style.display!=="none"&&!video.classList.contains("is-minimized")){
     video.classList.add("is-minimized");
@@ -988,7 +1038,7 @@ map.on("click", (event) => {
   v14MinimizeOverlaysAfterMapTap();
   if(typeof closeDetail==="function")closeDetail();
   const photo=document.getElementById("playbackPhotoBox");
-  if(photo)photo.classList.remove("is-visible");
+  if(photo){photo.classList.remove("is-visible");photo.style.display="none";}
 });
 
 map.on("moveend", renderVisibleMarkers);
@@ -1693,6 +1743,22 @@ if (importedCompletedRows.length) {
     else completedRecords.push(importedRecord);
   });
   persistCompletedRecords();
+}
+
+// Restore portable hidden-customer state from Excel Update and merge with local records.
+const hiddenMetaName=wb.SheetNames.find(name=>normalizeHeader(name)===normalizeHeader("OYONID INTERNAL HIDDEN"));
+if(hiddenMetaName){
+  const importedHidden=XLSX.utils.sheet_to_json(wb.Sheets[hiddenMetaName],{defval:""});
+  let restored=0;
+  importedHidden.forEach(row=>{
+    const idpel=String(row.IDPEL||"").replace(/\D/g,""),meter=String(row.METER||"").replace(/\D/g,"");
+    const dayKey=String(row["TANGGAL REALISASI"]||"").trim();
+    if(!dayKey||(!idpel&&!meter))return;
+    const key=String(row.KEY||("excel_hidden_"+idpel+"_"+meter+"_"+dayKey));
+    oyonHiddenRealizations[key]={key,identity:String(row.IDENTITY||""),dayKey,name:String(row.NAMA||"Pelanggan"),idpel,meter,hiddenAt:String(row["HIDDEN AT"]||new Date().toISOString())};
+    restored++;
+  });
+  if(restored){await oyonSaveHiddenRealizations();oyonRenderHiddenRealizations();showToast("🙈 "+restored+" status pelanggan sembunyi dipulihkan dari Excel Update.");}
 }
 
 // Salin daftar aktif dan singkirkan yang sudah tercatat selesai di sheet 2 atau penyimpanan HP.
@@ -3479,13 +3545,18 @@ function v131AllCompletedRecords() {
    FINISH DAN SIMPAN RBM UPDATE
 ====================== */
 
-const oyonDownloadExcelUpdate = async () => {
-  const completedForExport = v131AllCompletedRecords();
-  if (workingRows.length === 0 && completedForExport.length === 0) {
+const oyonDownloadExcelUpdate = async (exportMode = "active") => {
+  const activePeriod = String(activeWorklistPeriod || localDateTimeParts().dayKey.slice(0, 7)).slice(0, 7);
+  const allCompletedRecords = v131AllCompletedRecords();
+  const completedForExport = exportMode === "all"
+    ? allCompletedRecords
+    : allCompletedRecords.filter(item => String(item.worklistPeriod || item.dayKey || "").slice(0, 7) === activePeriod);
+  const exportWorkingRows = workingRows;
+  if (exportWorkingRows.length === 0 && completedForExport.length === 0) {
     showToast("⚠️ Tidak ada pelanggan tersisa atau realisasi selesai untuk diunduh");
     return;
   }
-  const sampleRow = workingRows[0] || completedForExport[completedForExport.length - 1]?.row || {};
+  const sampleRow = exportWorkingRows[0] || completedForExport[completedForExport.length - 1]?.row || {};
   const namaPetugas = String(
     getMappedValue(sampleRow, "PETUGAS") || sampleRow.PETUGAS || sampleRow.Petugas || sampleRow.petugas || sampleRow["KODE PETUGAS"] || "UNKNOWN"
   ).trim().replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, "_");
@@ -3494,13 +3565,14 @@ const oyonDownloadExcelUpdate = async () => {
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const hh = String(now.getHours()).padStart(2, "0");
   const min = String(now.getMinutes()).padStart(2, "0");
-  const filename = `RBM_${namaPetugas}_${dd}-${mm}_${hh}-${min}.xlsx`;
+  const periodSuffix = exportMode === "all" ? "SEMUA_PERIODE" : activePeriod;
+  const filename = `RBM_${namaPetugas}_${periodSuffix}_${dd}-${mm}_${hh}-${min}.xlsx`;
 
   // Reconcile the saved header list with actual row keys. This prevents stale header
   // metadata from causing duplicate empty LAT/LON PEMBANDING columns after re-upload.
   const headerCandidates = [
     ...(Array.isArray(originalHeaders) ? originalHeaders : []),
-    ...workingRows.flatMap(row => Object.keys(row || {})),
+    ...exportWorkingRows.flatMap(row => Object.keys(row || {})),
     ...completedForExport.flatMap(item => Object.keys(item.row || {}))
   ];
   const exportHeaders = [];
@@ -3557,7 +3629,7 @@ const oyonDownloadExcelUpdate = async () => {
     }
     return "";
   };
-  const workingRowsWithPhotos = await oyonAttachCustomerPhotos(workingRows);
+  const exportWorkingRowsWithPhotos = await oyonAttachCustomerPhotos(exportWorkingRows);
   const completedForExportWithPhotos = await Promise.all(completedForExport.map(async item => ({
     ...item, row: (await oyonAttachCustomerPhotos([item.row || {}]))[0]
   })));
@@ -3565,7 +3637,7 @@ const oyonDownloadExcelUpdate = async () => {
     const value = getRowValueForHeader(row, header);
     return value == null ? "" : value;
   }))];
-  const remainingSheet = XLSX.utils.aoa_to_sheet(buildSheetRows(workingRowsWithPhotos));
+  const remainingSheet = XLSX.utils.aoa_to_sheet(buildSheetRows(exportWorkingRowsWithPhotos));
 
   // Sheet realisasi memakai kolom RBM + titik GPS aktual + waktu selesai.
   const completedExtraHeaders = ["LAT REALISASI", "LON REALISASI", "JARAK DIJ KE REALISASI (M)", "AKURASI GPS HP (M)", "TANGGAL SELESAI", "JAM SELESAI", "WAKTU SELESAI ISO", "STATUS REALISASI", "CATATAN GPS"];
@@ -3630,13 +3702,20 @@ const oyonDownloadExcelUpdate = async () => {
       }
     });
   };
-  applyGpsFormats(remainingSheet, exportHeaders, workingRowsWithPhotos);
+  applyGpsFormats(remainingSheet, exportHeaders, exportWorkingRowsWithPhotos);
   applyGpsFormats(completedSheet, completedHeaders, completedForExportWithPhotos.map(x=>x.row || {}));
   const wb = XLSX.utils.book_new();
-  wb.Props = { Title: "OYONID MAP EXPORT", Subject: "RBM tersisa dan realisasi pekerjaan kumulatif" };
+  wb.Props = { Title: "OYONID MAP EXPORT", Subject: exportMode === "all" ? "RBM dan realisasi semua periode" : `RBM dan realisasi periode ${activePeriod}` };
   XLSX.utils.book_append_sheet(wb, remainingSheet, "Pelanggan Tersisa");
   XLSX.utils.book_append_sheet(wb, completedSheet, "Realisasi Selesai");
-  if (wb.SheetNames.length !== 2 || !wb.SheetNames.includes("Pelanggan Tersisa") || !wb.SheetNames.includes("Realisasi Selesai")) {
+  // Portable hidden-state metadata embedded in Excel Update, hidden from normal tabs.
+  const hiddenEntries=Object.values(oyonHiddenRealizations||{});
+  const hiddenMetaRows=[["KEY","IDENTITY","IDPEL","METER","NAMA","TANGGAL REALISASI","HIDDEN AT"],
+    ...hiddenEntries.map(entry=>[String(entry.key||""),String(entry.identity||""),String(entry.idpel||""),String(entry.meter||""),String(entry.name||""),String(entry.dayKey||""),String(entry.hiddenAt||"")])];
+  const hiddenMetaSheet=XLSX.utils.aoa_to_sheet(hiddenMetaRows);
+  XLSX.utils.book_append_sheet(wb,hiddenMetaSheet,"OYONID INTERNAL HIDDEN");
+  wb.Workbook=wb.Workbook||{};wb.Workbook.Sheets=wb.SheetNames.map((name,index)=>({name,Hidden:index===2?2:0}));
+  if (wb.SheetNames.length !== 3 || !wb.SheetNames.includes("Pelanggan Tersisa") || !wb.SheetNames.includes("Realisasi Selesai") || !wb.SheetNames.includes("OYONID INTERNAL HIDDEN")) {
     showToast("❌ Gagal membuat sheet Excel realisasi. File tidak diunduh.");
     console.error("[OYONID] Workbook sheet validation failed", wb.SheetNames);
     return;
@@ -3651,34 +3730,53 @@ const oyonDownloadExcelUpdate = async () => {
       cell.t = "s"; cell.v = String(cell.v); cell.z = "@";
     }
   };
-  applyIdpelTextFormat(remainingSheet, exportHeaders, workingRowsWithPhotos.length);
+  applyIdpelTextFormat(remainingSheet, exportHeaders, exportWorkingRowsWithPhotos.length);
   applyIdpelTextFormat(completedSheet, completedHeaders, completedRows.length);
   XLSX.writeFile(wb, filename, { compression: true });
-  showToast(`✅ Excel berhasil dibuat: ${workingRows.length} tersisa • ${completedForExport.length} selesai • 2 sheet.`);
+  showToast(`✅ Excel ${exportMode === "all" ? "semua periode" : activePeriod}: ${exportWorkingRows.length} tersisa • ${completedForExport.length} selesai • 2 sheet.`);
 };
 
 let oyonExportBusy = false;
-if (downloadBtn) {
-  downloadBtn.addEventListener("click", async event => {
-    event.preventDefault();
+function oyonShowExcelExportPeriodDialog() {
+  if (document.getElementById("oyonExcelPeriodDialog")) return;
+  const activePeriod = String(activeWorklistPeriod || localDateTimeParts().dayKey.slice(0, 7)).slice(0, 7);
+  const overlay = document.createElement("div");
+  overlay.id = "oyonExcelPeriodDialog";
+  overlay.style.cssText = "position:fixed;inset:0;z-index:30000;background:rgba(2,8,23,.72);display:flex;align-items:center;justify-content:center;padding:20px;";
+  overlay.innerHTML = `
+    <section role="dialog" aria-modal="true" aria-labelledby="oyonExcelPeriodTitle" style="width:min(100%,390px);background:#10243b;color:#f8fafc;border:1px solid #45627f;border-radius:20px;padding:20px;box-shadow:0 18px 55px rgba(0,0,0,.45)">
+      <div id="oyonExcelPeriodTitle" style="font-size:18px;font-weight:800;margin-bottom:8px">📥 Download Excel Update</div>
+      <div style="font-size:13px;color:#cbd5e1;margin-bottom:16px">Pilih data periode yang ingin dimasukkan ke file Excel.</div>
+      <button type="button" data-export-period="active" style="width:100%;padding:14px;margin:5px 0;border:0;border-radius:12px;background:#2563eb;color:white;font-weight:700;text-align:left">📅 Periode aktif (${activePeriod})<div style="font-size:12px;font-weight:400;margin-top:4px">RBM aktif dan realisasi periode ini saja</div></button>
+      <button type="button" data-export-period="all" style="width:100%;padding:14px;margin:5px 0;border:1px solid #60758d;border-radius:12px;background:#1e344d;color:white;font-weight:700;text-align:left">🗂️ Semua periode<div style="font-size:12px;font-weight:400;margin-top:4px">Termasuk arsip realisasi bulan sebelumnya</div></button>
+      <button type="button" data-export-cancel style="width:100%;padding:11px;margin-top:10px;border:1px solid #64748b;border-radius:12px;background:transparent;color:#e2e8f0">Batal</button>
+    </section>`;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.addEventListener("click", event => { if (event.target === overlay || event.target.closest("[data-export-cancel]")) close(); });
+  overlay.querySelectorAll("[data-export-period]").forEach(button => button.addEventListener("click", async () => {
+    const mode = button.dataset.exportPeriod;
+    close();
     if (oyonExportBusy) return;
     oyonExportBusy = true;
-    const oldLabel = downloadBtn.textContent;
-    downloadBtn.disabled = true;
-    downloadBtn.textContent = "⏳ Menyiapkan Excel…";
+    const oldLabel = downloadBtn?.textContent;
+    if (downloadBtn) { downloadBtn.disabled = true; downloadBtn.textContent = "⏳ Menyiapkan Excel…"; }
     try {
-      if (!window.XLSX || !XLSX.utils || typeof XLSX.writeFile !== "function") {
-        throw new Error("Library Excel belum berhasil dimuat. Periksa koneksi internet lalu muat ulang aplikasi.");
-      }
-      await oyonDownloadExcelUpdate();
+      if (!window.XLSX || !XLSX.utils || typeof XLSX.writeFile !== "function") throw new Error("Library Excel belum berhasil dimuat. Periksa koneksi internet lalu muat ulang aplikasi.");
+      await oyonDownloadExcelUpdate(mode);
     } catch (error) {
       console.error("[OYONID] Download Excel Update gagal:", error);
       showToast("❌ Download gagal: " + String(error?.message || error || "Kesalahan tidak diketahui").slice(0, 180));
     } finally {
       oyonExportBusy = false;
-      downloadBtn.disabled = false;
-      downloadBtn.textContent = oldLabel || "Download Excel Update";
+      if (downloadBtn) { downloadBtn.disabled = false; downloadBtn.textContent = oldLabel || "Download Excel Update"; }
     }
+  }));
+}
+if (downloadBtn) {
+  downloadBtn.addEventListener("click", event => {
+    event.preventDefault();
+    if (!oyonExportBusy) oyonShowExcelExportPeriodDialog();
   });
 } else {
   console.error("[OYONID] Tombol #downloadBtn tidak ditemukan saat inisialisasi.");
@@ -4146,7 +4244,11 @@ function v14SetPage(page){
   if(!isRealization)v14ClearVideoProgress();
   if(typeof closeDetail==="function")closeDetail();
   const photo=document.getElementById("playbackPhotoBox");
-  if(photo)photo.classList.remove("is-visible");
+  if(photo){photo.classList.remove("is-visible");photo.style.display="none";}
+  const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");
+  const hiddenPanel=document.getElementById("oyonHiddenRealizationPanel");
+  if(hiddenToggle)hiddenToggle.style.display=isRealization?"block":"none";
+  if(hiddenPanel){hiddenPanel.style.display="none";hiddenPanel.classList.remove("is-minimized");const min=hiddenPanel.querySelector("#oyonHiddenRealizationMin");if(min)min.textContent="−";}
   const photoImage=document.getElementById("playbackPhotoImage");
   if(photoImage){photoImage.removeAttribute("src");photoImage.style.display="none";}
   const photoData=document.getElementById("playbackPhotoData");
@@ -4468,17 +4570,25 @@ function closeMonitoringPage(){
 
 function openRealizationPanel(){
   v14SetPage("realization");
+  oyonEnsureHiddenRealizationUI();
+  const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");if(hiddenToggle)hiddenToggle.style.display="block";
   document.body.classList.add("oyon-realization-active");
   const uiBar=document.getElementById("uiBar");
   if(uiBar){uiBar.classList.add("minimized");const toggle=document.getElementById("toggleBtn");if(toggle)toggle.textContent="＋";}
   const p=document.getElementById("realizationPanel");if(p)p.style.display="block";
   const quick = document.getElementById("realizationQuickBar"); if (quick) quick.style.display = "flex";
+  // Search control must be initialized and visible immediately on entering Realisasi,
+  // not lazily after the first customer marker/card is tapped.
+  const realizationSearch=document.getElementById("oyonRealizationSearchBox");
+  if(realizationSearch){realizationSearch.style.display="block";realizationSearch.classList.add("is-minimized");const min=realizationSearch.querySelector("#oyonRealizationSearchMin");if(min)min.textContent="🔎 Cari";}
   const bottomNav = document.getElementById("oyonBottomNav"); if (bottomNav) bottomNav.style.display = "none";
   const d=document.getElementById("realizationDate");
-  const availableDays=v131AllCompletedRecords().map(x=>x.dayKey).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
-  if(d && (!d.value || !availableDays.includes(d.value))) d.value=availableDays[availableDays.length-1]||localDateTimeParts().dayKey;
-  v14SetRealizationRange(d?.value||localDateTimeParts().dayKey,d?.value||localDateTimeParts().dayKey);
-  v13CalendarMonth=(d?.value||localDateTimeParts().dayKey).slice(0,7);
+  // Saat masuk Realisasi, mulai selalu dari tanggal lokal hari ini.
+  // Data historis tetap dapat dibuka manual melalui kalender.
+  const today=localDateTimeParts().dayKey;
+  if(d) d.value=today;
+  v14SetRealizationRange(today,today);
+  v13CalendarMonth=today.slice(0,7);
   updateRealizationSummary();
   v131InitMonitoringRange();
   resetRoutePlayback();
@@ -4486,6 +4596,9 @@ function openRealizationPanel(){
 }
 function closeRealizationPanel(){
   v14SetPage("tagging");
+  const hiddenToggle=document.getElementById("oyonHiddenRealizationToggle");if(hiddenToggle)hiddenToggle.style.display="none";
+  const hiddenPanel=document.getElementById("oyonHiddenRealizationPanel");if(hiddenPanel)hiddenPanel.style.display="none";
+  const searchBox=document.getElementById("oyonRealizationSearchBox");if(searchBox){searchBox.style.display="none";searchBox.classList.remove("is-minimized");}
   document.body.classList.remove("oyon-realization-active");
   const uiBar=document.getElementById("uiBar");
   if(uiBar){uiBar.classList.remove("minimized");const toggle=document.getElementById("toggleBtn");if(toggle)toggle.textContent="−";}
@@ -4526,7 +4639,136 @@ function v13ValidActual(item){
   const lat=parseCoordinate(item?.actualLat),lon=parseCoordinate(item?.actualLon);
   return Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180&&!(lat===0&&lon===0)&&item.actualLat!==""&&item.actualLon!==""&&item.actualLat!=null&&item.actualLon!=null;
 }
-function v13CompletedForDate(){return v131AllCompletedRecords().filter(x=>v14IsDateInRealizationRange(x.dayKey)&&v13ValidActual(x));}
+function oyonEnsureHiddenRealizationUI(){
+  if(document.getElementById("oyonHiddenRealizationPanel"))return;
+  const style=document.createElement("style");
+  style.textContent=`
+    #oyonHiddenRealizationToggle{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 82px);z-index:14000;border:1px solid #48617d;border-radius:14px;background:#10243b;color:#fff;padding:10px 13px;font-weight:800;box-shadow:0 5px 18px #0004}
+    #oyonHiddenRealizationPanel{position:fixed;z-index:14010;left:4%;top:18%;width:92%;max-height:68vh;overflow:hidden;border:2px solid #9ab5ca;border-radius:22px;background:#eaf4ff;color:#102033;box-shadow:0 14px 42px #0006;display:none}
+    #oyonHiddenRealizationPanel .oyon-hidden-head{display:flex;align-items:center;justify-content:space-between;background:#10243b;color:#fff;padding:13px 16px;font-size:18px;font-weight:800}
+    #oyonHiddenRealizationPanel .oyon-hidden-head button{border:0;border-radius:12px;background:#07182a;color:#fff;padding:8px 12px;font-size:20px}
+    #oyonHiddenRealizationPanel .oyon-hidden-body{overflow:auto;max-height:calc(68vh - 54px);padding:12px}
+    #oyonHiddenRealizationPanel .oyon-hidden-row{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid #cbd9e6}
+    #oyonHiddenRealizationPanel .oyon-hidden-row .meta{flex:1;min-width:0}
+    #oyonHiddenRealizationPanel .oyon-hidden-row button{border:0;border-radius:10px;background:#2563eb;color:#fff;padding:9px 12px;font-weight:700}
+    #oyonRealizationSearchBox{position:fixed;z-index:14000;right:14px;top:calc(env(safe-area-inset-top,0px) + 138px);width:min(270px,calc(100vw - 28px));padding:9px;background:#10243b;border:1px solid #48617d;border-radius:14px;box-shadow:0 5px 18px #0005;display:none}
+    #oyonRealizationSearchBox .search-controls{display:flex;gap:6px;align-items:center}
+    #oyonRealizationSearchBox input{width:0;min-width:0;flex:1;border:1px solid #9ab5ca;border-radius:9px;padding:10px 9px;font-size:14px;background:#fff;color:#102033}
+    #oyonRealizationSearchBox button{border:0;border-radius:9px;background:#2563eb;color:#fff;padding:9px 12px;font-weight:800;white-space:nowrap}
+    #oyonRealizationSearchBox .search-minimize{background:#334b66;padding:9px 10px;min-width:38px}
+    #oyonRealizationSearchBox.is-minimized{width:auto;padding:5px}
+    #oyonRealizationSearchBox.is-minimized input,#oyonRealizationSearchBox.is-minimized #oyonRealizationSearchBtn,#oyonRealizationSearchBox.is-minimized .search-results{display:none}
+    #oyonRealizationSearchBox.is-minimized .search-minimize{background:#2563eb;padding:8px 12px}
+    #oyonRealizationSearchBox .search-results{display:grid;gap:6px;margin-top:7px;max-height:32vh;overflow:auto}
+    #oyonRealizationSearchBox .search-result{display:flex;align-items:center;gap:7px;justify-content:space-between;background:#fff;border:1px solid #d2dfeb;border-radius:9px;padding:8px;color:#102033}
+    #oyonRealizationSearchBox .search-result .meta{min-width:0;overflow-wrap:anywhere;font-size:12px}
+    #oyonRealizationSearchBox .search-empty{font-size:12px;color:#eaf4ff;padding:6px 2px}
+    #oyonHiddenRealizationPanel.is-minimized .oyon-hidden-body{display:none}
+    #oyonPhotoLightbox{position:fixed;inset:0;z-index:30000;background:#000e;display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+    #oyonPhotoLightbox.is-open{display:flex}
+    #oyonPhotoLightbox img{max-width:100%;max-height:88vh;object-fit:contain;border-radius:12px;user-select:none;-webkit-user-select:none}
+    #oyonPhotoLightbox button{position:absolute;right:16px;top:calc(env(safe-area-inset-top,0px) + 12px);width:44px;height:44px;border:0;border-radius:50%;background:#10243b;color:#fff;font-size:26px;font-weight:800}
+  `;
+  document.head.appendChild(style);
+  const isRealization=document.body.classList.contains("oyon-realization-active");
+  const toggle=document.createElement("button");toggle.id="oyonHiddenRealizationToggle";toggle.type="button";toggle.textContent="🙈 Sembunyi (0)";toggle.style.display=isRealization?"block":"none";
+  const panel=document.createElement("section");panel.id="oyonHiddenRealizationPanel";panel.style.display="none";
+  panel.innerHTML='<div class="oyon-hidden-head"><span>🙈 Daftar Sembunyi</span><button type="button" id="oyonHiddenRealizationMin" aria-label="Minimalkan daftar">−</button></div><div class="oyon-hidden-body"><div id="oyonHiddenRealizationList"></div></div>';
+  const searchBox=document.createElement("section");searchBox.id="oyonRealizationSearchBox";
+  searchBox.innerHTML='<div class="search-controls"><input id="oyonRealizationSearchInput" type="search" inputmode="numeric" autocomplete="off" placeholder="🔎 Cari No. Meter / IDPEL"><button type="button" id="oyonRealizationSearchBtn">Cari</button><button type="button" class="search-minimize" id="oyonRealizationSearchMin" aria-label="Minimalkan pencarian">−</button></div><div class="search-results" id="oyonRealizationSearchResults"></div>';
+  document.body.append(toggle,panel,searchBox);
+  const lightbox=document.createElement("div");lightbox.id="oyonPhotoLightbox";lightbox.innerHTML='<button type="button" aria-label="Tutup foto">×</button><img alt="Foto rumah pelanggan diperbesar">';
+  document.body.appendChild(lightbox);
+  const lightboxImg=lightbox.querySelector("img");
+  const closeLightbox=()=>lightbox.classList.remove("is-open");
+  lightbox.querySelector("button").addEventListener("click",closeLightbox);
+  lightbox.addEventListener("click",event=>{if(event.target===lightbox)closeLightbox();});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape")closeLightbox();});
+  const cardPhoto=document.getElementById("playbackPhotoImage");
+  if(cardPhoto){cardPhoto.style.cursor="zoom-in";cardPhoto.addEventListener("click",event=>{event.stopPropagation();if(cardPhoto.src){lightboxImg.src=cardPhoto.src;lightbox.classList.add("is-open");}});}
+  const searchInput=searchBox.querySelector("#oyonRealizationSearchInput");
+  const searchButton=searchBox.querySelector("#oyonRealizationSearchBtn");
+  if(searchInput)searchInput.addEventListener("input",()=>{searchInput.value=searchInput.value.replace(/\D/g,"");});
+  if(searchButton)searchButton.addEventListener("click",oyonRenderRealizationSearch);
+  const searchMin=searchBox.querySelector("#oyonRealizationSearchMin");
+  if(searchMin)searchMin.addEventListener("click",()=>{
+    searchBox.classList.toggle("is-minimized");
+    searchMin.textContent=searchBox.classList.contains("is-minimized")?"🔎 Cari":"−";
+    searchMin.setAttribute("aria-label",searchBox.classList.contains("is-minimized")?"Buka pencarian":"Minimalkan pencarian");
+  });
+  if(searchInput)searchInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();oyonRenderRealizationSearch();}});
+  toggle.addEventListener("click",()=>{panel.style.display=panel.style.display==="block"?"none":"block";oyonRenderHiddenRealizations();});
+  panel.querySelector("#oyonHiddenRealizationMin").addEventListener("click",()=>{
+    panel.classList.toggle("is-minimized");
+    panel.querySelector("#oyonHiddenRealizationMin").textContent=panel.classList.contains("is-minimized")?"+":"−";
+  });
+  oyonRenderHiddenRealizations();
+}
+function oyonRenderRealizationSearch(){
+  const input=document.getElementById("oyonRealizationSearchInput");
+  const results=document.getElementById("oyonRealizationSearchResults");
+  if(!input||!results)return;
+  const query=String(input.value||"").replace(/\D/g,"");
+  results.textContent="";
+  if(query.length<4){
+    const hint=document.createElement("div");hint.className="search-empty";hint.textContent="Masukkan minimal 4 angka No. Meter atau IDPEL.";results.appendChild(hint);return;
+  }
+  const matches=v13CompletedForDate().filter(item=>{
+    if(!v13ValidActual(item))return false;
+    const row=item.row||{};
+    const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||"").replace(/\D/g,"");
+    const meter=String(getNoMeter(row)||"").replace(/\D/g,"");
+    return idpel.includes(query)||meter.includes(query);
+  }).slice(0,25);
+  if(!matches.length){
+    const empty=document.createElement("div");empty.className="search-empty";empty.textContent="Pelanggan tidak ditemukan pada rentang tanggal Realisasi yang dipilih.";results.appendChild(empty);return;
+  }
+  matches.forEach(item=>{
+    const row=item.row||{},name=String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan");
+    const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||"-"),meter=String(getNoMeter(row)||"-");
+    const result=document.createElement("div");result.className="search-result";
+    const meta=document.createElement("div");meta.className="meta";meta.textContent=name+" · IDPEL "+idpel+" · Meter "+meter;
+    const view=document.createElement("button");view.type="button";view.textContent="Lihat";
+    view.addEventListener("click",()=>{
+      const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);
+      if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+      map.setView([lat,lon],Math.max(Number(map.getZoom())||0,17),{animate:true});
+      v142ShowPlaybackCustomerCard(item);
+    });
+    result.append(meta,view);results.appendChild(result);
+  });
+}
+function oyonRenderHiddenRealizations(){
+  const toggle=document.getElementById("oyonHiddenRealizationToggle");
+  const list=document.getElementById("oyonHiddenRealizationList");
+  if(!toggle||!list)return;
+  const entries=Object.values(oyonHiddenRealizations||{}).sort((a,b)=>String(b.hiddenAt||"").localeCompare(String(a.hiddenAt||"")));
+  toggle.textContent="🙈 Sembunyi ("+entries.length+")";
+  list.textContent="";
+  if(!entries.length){const empty=document.createElement("div");empty.textContent="Belum ada pelanggan yang disembunyikan.";empty.style.cssText="text-align:center;padding:24px;color:#64748b";list.appendChild(empty);return;}
+  entries.forEach(entry=>{
+    const row=document.createElement("div");row.className="oyon-hidden-row";
+    const meta=document.createElement("div");meta.className="meta";
+    const name=document.createElement("strong");name.textContent=entry.name||"Pelanggan";
+    const detail=document.createElement("div");detail.textContent="IDPEL: "+(entry.idpel||"-")+" · "+(entry.dayKey||"");
+    detail.style.cssText="font-size:13px;color:#526477;margin-top:4px";
+    meta.append(name,detail);
+    const show=document.createElement("button");show.type="button";show.textContent="Tampilkan";
+    show.addEventListener("click",async()=>{
+      const next={...oyonHiddenRealizations};delete next[entry.key];
+      try{
+        await oyonLocalPut(OYON_HIDDEN_REALIZATION_KEY,next);
+        oyonHiddenRealizations=next;
+        oyonRenderHiddenRealizations();
+        // Rebuild only the visible realization layer while preserving the user's exact map view.
+        if(v13RealizationModeActive)showRealizationOnMap({fitBounds:false});
+        showToast("✅ Marker pelanggan ditampilkan kembali di lokasi semula.");
+      }catch(error){showToast("Gagal memperbarui daftar sembunyi: "+String(error?.message||error));}
+    });
+    row.append(meta,show);list.appendChild(row);
+  });
+}
+function v13CompletedForDate(){return v131AllCompletedRecords().filter(x=>v14IsDateInRealizationRange(x.dayKey)&&v13ValidActual(x)&&!oyonIsRealizationHidden(x));}
 function v13RoutesForDate(){return (v13RouteSessions||[]).filter(x=>v14IsDateInRealizationRange(x.dayKey));}
 
 /* V13.1.31 — read-only monitoring aggregation; original GPS sessions and completion records remain untouched. */
@@ -4629,10 +4871,12 @@ function v14ShiftMonitoringCalendarMonth(delta){
 }
 function v131InitMonitoringRange(){
   const startEl=document.getElementById("monitoringStartDate"),endEl=document.getElementById("monitoringEndDate");if(!startEl||!endEl)return;
-  const keys=[...v131AllCompletedRecords().map(x=>x.dayKey),...(v13RouteSessions||[]).map(v131MonitoringDayKey)].filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x))).sort();
-  const first=keys[0]||v13SelectedDate(),last=keys[keys.length-1]||v13SelectedDate();
-  if(!startEl.value)startEl.value=first;if(!endEl.value)endEl.value=last;
-  v14MonitoringCalendarMonth=startEl.value.slice(0,7);
+  // Setiap membuka Monitoring/Realisasi, default rentang adalah hari ini,
+  // bukan tanggal arsip paling awal/akhir yang kebetulan tersimpan.
+  const today=localDateTimeParts().dayKey;
+  startEl.value=today;
+  endEl.value=today;
+  v14MonitoringCalendarMonth=today.slice(0,7);
   v14RenderMonitoringCalendar();v131RenderMonitoring();
 }
 let v13CalendarMonth = "";
@@ -4734,8 +4978,8 @@ function v13AttachCustomerPhotosToPopup(marker,item){
 
 function searchRealizationCustomers(){
   const input=document.getElementById("realizationSearchInput"),host=document.getElementById("realizationSearchResults");if(!input||!host)return;
-  const key=String(input.value||"").replace(/\\D/g,"");if(key.length<4){showToast("Masukkan minimal 4 digit IDPEL atau nomor meter");return;}
-  const rows=v131AllCompletedRecords().filter(x=>x.dayKey===v13SelectedDate()).filter(x=>{const row=x.row||{};const id=String(getMappedValue(row,"IDPEL")||row.IDPEL||"").replace(/\\D/g,""),meter=String(getNoMeter(row)||"").replace(/\\D/g,"");return id.endsWith(key)||meter.endsWith(key)||id.includes(key)||meter.includes(key);});
+  const key=String(input.value||"").replace(/\D/g,"");if(key.length<4){showToast("Masukkan minimal 4 digit IDPEL atau nomor meter");return;}
+  const rows=v131AllCompletedRecords().filter(x=>x.dayKey===v13SelectedDate()).filter(x=>{const row=x.row||{};const id=String(getMappedValue(row,"IDPEL")||row.IDPEL||"").replace(/\D/g,""),meter=String(getNoMeter(row)||"").replace(/\D/g,"");return id.endsWith(key)||meter.endsWith(key)||id.includes(key)||meter.includes(key);});
   if(!rows.length){host.innerHTML='<div style="padding:8px;color:#64748b">Tidak ditemukan pada tanggal ini.</div>';return;}
   host.innerHTML=rows.slice(0,20).map((x,i)=>`<button type="button" data-real-index="${i}" style="display:block;width:100%;text-align:left;padding:8px;border:0;border-bottom:1px solid #dbe3ec;background:transparent;color:inherit"><b>${String(getMappedValue(x.row||{},"NAMA")||x.row?.NAMA||"Pelanggan").replace(/[<>]/g,"")}</b><br><small>IDPEL ${String(x.row?.IDPEL||"-").replace(/[<>]/g,"")} • Meter ${String(getNoMeter(x.row||{})||"-").replace(/[<>]/g,"")}</small></button>`).join("");
   host.querySelectorAll("[data-real-index]").forEach(btn=>btn.addEventListener("click",()=>{const item=rows[Number(btn.dataset.realIndex)],lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);if(Number.isFinite(lat)&&Number.isFinite(lon)){map.flyTo([lat,lon],19,{duration:.7});v142ShowPlaybackCustomerCard(item);}}));
@@ -4743,22 +4987,102 @@ function searchRealizationCustomers(){
 async function v142ShowPlaybackCustomerCard(item){
   const box=document.getElementById("playbackPhotoBox"),img=document.getElementById("playbackPhotoImage"),caption=document.getElementById("playbackPhotoCaption"),data=document.getElementById("playbackPhotoData");
   if(!box||!item)return;
+  // Never reopen a detail/photo card for a customer already in the hidden list.
+  if(oyonIsRealizationHidden(item)){
+    box.classList.remove("is-visible");box.style.display="none";
+    if(img){img.removeAttribute("src");img.style.display="none";}
+    if(data){data.hidden=true;data.textContent="";}
+    if(caption)caption.textContent="";
+    return;
+  }
+  oyonEnsureHiddenRealizationUI();
   const row=item.row||{},name=String(getMappedValue(row,"NAMA")||row.NAMA||"Pelanggan"),id=String(getMappedValue(row,"IDPEL")||row.IDPEL||"-"),meter=String(getNoMeter(row)||"-");
-  if(data){data.hidden=false;data.textContent=`${name} · IDPEL ${id} · Meter ${meter}`;}
+  if(data){
+    data.hidden=false;
+    data.textContent="";
+    const info=document.createElement("div");
+    info.textContent=name+" · IDPEL "+id+" · Meter "+meter;
+    info.style.cssText="font-weight:700;margin-bottom:8px";
+    // Tiga aksi dibuat satu baris agar tombol Sembunyikan tidak terdorong ke bawah dan tertutup panel Video Realisasi pada layar Android.
+    const actions=document.createElement("div");
+    actions.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%";
+    const copyButton=(label,value,toastLabel,disabled=false)=>{
+      const button=document.createElement("button");
+      button.type="button";button.textContent=label;button.disabled=disabled;
+      button.style.cssText="width:100%;min-width:0;padding:10px 4px;border:0;border-radius:10px;background:#1769c2;color:#fff;font-size:clamp(10px,2.8vw,13px);font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere;opacity:"+(disabled?".5":"1");
+      button.addEventListener("click",()=>copyText(value,toastLabel));
+      actions.appendChild(button);
+    };
+    copyButton("📋 Copy IDPEL",id,"IDPEL",!id||id==="-");
+    const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon);
+    const hasGps=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
+    copyButton("📍 Copy GPS",hasGps?(String(lat)+", "+String(lon)):"","Koordinat GPS",!hasGps);
+    const hideButton=document.createElement("button");
+    hideButton.type="button";hideButton.textContent="🙈 Sembunyikan";
+    hideButton.style.cssText="width:100%;min-width:0;padding:10px 4px;border:0;border-radius:10px;background:#475569;color:#fff;font-size:clamp(10px,2.8vw,13px);font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere";
+    hideButton.addEventListener("click",async()=>{
+      const key=v14CompletionEventKey(item);
+      if(!key){showToast("Pelanggan ini tidak memiliki identitas realisasi yang valid.");return;}
+      const hiddenDayKey=String(item.dayKey||(item.completedAt?localDateTimeParts(new Date(item.completedAt)).dayKey:"")||"");
+      oyonHiddenRealizations[key]={key,identity:String(item.identity||completionIdentity(row)),dayKey:hiddenDayKey,name,idpel:String(id).replace(/\D/g,""),meter:String(meter).replace(/\D/g,""),hiddenAt:new Date().toISOString()};
+      try{
+        await oyonSaveHiddenRealizations();
+        box.classList.remove("is-visible");box.style.display="none";
+        if(img){img.removeAttribute("src");img.style.display="none";}
+        if(data){data.hidden=true;data.textContent="";}
+        if(caption)caption.textContent="";
+        // Remove the selected marker from the actual child layers, then rebuild the
+        // realization layer without changing center/zoom. map.eachLayer only sees the
+        // parent LayerGroup, so it cannot remove these child markers directly.
+        const hiddenId=String(id).replace(/\D/g,"");
+        // Remove every matching visual marker recursively, including stale duplicates
+        // outside the current realization LayerGroup (e.g. legacy/cluster overlays).
+        const removeMatching=(container)=>{
+          if(!container||typeof container.eachLayer!=="function")return;
+          container.eachLayer(layer=>{
+            const layerKey=String(layer.options?.oyonCompletionKey||"");
+            const layerId=String(layer.options?.oyonIdpel||"").replace(/\D/g,"");
+            if(layerKey===key||(hiddenId&&layerId===hiddenId)){
+              if(typeof container.removeLayer==="function")container.removeLayer(layer);
+              return;
+            }
+            if(typeof layer.eachLayer==="function")removeMatching(layer);
+          });
+        };
+        removeMatching(map);
+        showRealizationOnMap({fitBounds:false});
+        const detail=document.getElementById("detailPanel");if(detail)detail.classList.remove("open","is-visible");
+        oyonRenderHiddenRealizations();
+        showToast("🙈 Pelanggan disembunyikan dari peta Realisasi.");
+      }catch(error){showToast("Gagal menyimpan daftar sembunyi: "+String(error?.message||error));}
+    });
+    actions.appendChild(hideButton);
+    data.append(info,actions);
+  }
   if(img){img.style.display="none";img.removeAttribute("src");}
   if(caption)caption.textContent="Memuat foto pelanggan…";
+  box.style.display="";
   box.classList.add("is-visible");
   try{
     const identity=oyonCustomerPhotoIdentity(row);
     let blob=await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"house"));let label="Foto rumah pelanggan";
     if(!blob){blob=await v13GetPhotoBlob(oyonCustomerPhotoKey(identity,"meter"));label="Foto meter pelanggan";}
+    // A photo read may finish after the user hides this customer; discard stale async results.
+    if(oyonIsRealizationHidden(item)){
+      box.classList.remove("is-visible");box.style.display="none";
+      if(img){img.removeAttribute("src");img.style.display="none";}
+      if(data){data.hidden=true;data.textContent="";}
+      if(caption)caption.textContent="";
+      return;
+    }
     if(blob&&img){if(v13PlaybackPhotoObjectUrl)URL.revokeObjectURL(v13PlaybackPhotoObjectUrl);v13PlaybackPhotoObjectUrl=URL.createObjectURL(blob);img.src=v13PlaybackPhotoObjectUrl;img.style.display="block";if(caption)caption.textContent=label;}
     else if(caption)caption.textContent="Foto pelanggan belum tersedia";
   }catch(err){console.warn("Foto pelanggan gagal dimuat ke kartu playback",err);if(caption)caption.textContent="Foto pelanggan tidak dapat dibaca";}
 }
 
-function showRealizationOnMap(){
+function showRealizationOnMap(options={}){
   if(typeof map==="undefined"||typeof L==="undefined")return;
+  const shouldFitBounds=options.fitBounds!==false;
   pauseRouteHistory();
   if(v13RealizationLayer)map.removeLayer(v13RealizationLayer);
   if(clusterGroup&&map.hasLayer(clusterGroup))map.removeLayer(clusterGroup);
@@ -4768,12 +5092,19 @@ function showRealizationOnMap(){
     const lat=parseCoordinate(item.actualLat),lon=parseCoordinate(item.actualLon),row=item.row||{};
     const name=String(getMappedValue(row,"NAMA")||row.NAMA||row.nama||"Pelanggan");
     const idpel=String(getMappedValue(row,"IDPEL")||row.IDPEL||""),meter=String(getNoMeter(row)||"");
-    const m=L.circleMarker([lat,lon],{radius:9,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.96}).addTo(v13RealizationLayer);
-    m.on("click",(event)=>{if(event?.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);v142ShowPlaybackCustomerCard(item);});
+    const completionKey=v14CompletionEventKey(item);
+    const m=L.circleMarker([lat,lon],{radius:9,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:.96,oyonCompletionKey:completionKey,oyonIdpel:idpel}).addTo(v13RealizationLayer);
+    m.on("click",(event)=>{
+      if(event?.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);
+      if(oyonIsRealizationHidden(item)){showRealizationOnMap();return;}
+      v142ShowPlaybackCustomerCard(item);
+    });
     bounds.push([lat,lon]);
   });
-  if(bounds.length){map.fitBounds(L.latLngBounds(bounds).pad(.15));showToast(`${bounds.length} pelanggan selesai ditampilkan. Yang belum selesai disembunyikan.`);}
-  else showToast("Belum ada pelanggan selesai dengan GPS realisasi pada tanggal ini.");
+  if(bounds.length){
+    if(shouldFitBounds)map.fitBounds(L.latLngBounds(bounds).pad(.15));
+    if(shouldFitBounds)showToast(`${bounds.length} pelanggan selesai ditampilkan. Yang belum selesai disembunyikan.`);
+  } else if(shouldFitBounds)showToast("Belum ada pelanggan selesai dengan GPS realisasi pada tanggal ini.");
   updateRealizationSummary();
 }
 function v13RouteSegments(){
