@@ -322,7 +322,7 @@ function oyonPopulateWorkbookSheetSelector(workbook) {
     oyonSelectedSheetName = "";
     return;
   }
-  (workbook.SheetNames || []).forEach((name, index) => {
+  (workbook.SheetNames || []).filter(name => normalizeHeader(name) !== normalizeHeader("OYONID INTERNAL HIDDEN")).forEach((name, index) => {
     const option = document.createElement("option");
     option.value = name;
     option.textContent = `Sheet ${index + 1} — ${name}`;
@@ -1743,6 +1743,22 @@ if (importedCompletedRows.length) {
     else completedRecords.push(importedRecord);
   });
   persistCompletedRecords();
+}
+
+// Restore portable hidden-customer state from Excel Update and merge with local records.
+const hiddenMetaName=wb.SheetNames.find(name=>normalizeHeader(name)===normalizeHeader("OYONID INTERNAL HIDDEN"));
+if(hiddenMetaName){
+  const importedHidden=XLSX.utils.sheet_to_json(wb.Sheets[hiddenMetaName],{defval:""});
+  let restored=0;
+  importedHidden.forEach(row=>{
+    const idpel=String(row.IDPEL||"").replace(/\D/g,""),meter=String(row.METER||"").replace(/\D/g,"");
+    const dayKey=String(row["TANGGAL REALISASI"]||"").trim();
+    if(!dayKey||(!idpel&&!meter))return;
+    const key=String(row.KEY||("excel_hidden_"+idpel+"_"+meter+"_"+dayKey));
+    oyonHiddenRealizations[key]={key,identity:String(row.IDENTITY||""),dayKey,name:String(row.NAMA||"Pelanggan"),idpel,meter,hiddenAt:String(row["HIDDEN AT"]||new Date().toISOString())};
+    restored++;
+  });
+  if(restored){await oyonSaveHiddenRealizations();oyonRenderHiddenRealizations();showToast("🙈 "+restored+" status pelanggan sembunyi dipulihkan dari Excel Update.");}
 }
 
 // Salin daftar aktif dan singkirkan yang sudah tercatat selesai di sheet 2 atau penyimpanan HP.
@@ -3692,7 +3708,14 @@ const oyonDownloadExcelUpdate = async (exportMode = "active") => {
   wb.Props = { Title: "OYONID MAP EXPORT", Subject: exportMode === "all" ? "RBM dan realisasi semua periode" : `RBM dan realisasi periode ${activePeriod}` };
   XLSX.utils.book_append_sheet(wb, remainingSheet, "Pelanggan Tersisa");
   XLSX.utils.book_append_sheet(wb, completedSheet, "Realisasi Selesai");
-  if (wb.SheetNames.length !== 2 || !wb.SheetNames.includes("Pelanggan Tersisa") || !wb.SheetNames.includes("Realisasi Selesai")) {
+  // Portable hidden-state metadata embedded in Excel Update, hidden from normal tabs.
+  const hiddenEntries=Object.values(oyonHiddenRealizations||{});
+  const hiddenMetaRows=[["KEY","IDENTITY","IDPEL","METER","NAMA","TANGGAL REALISASI","HIDDEN AT"],
+    ...hiddenEntries.map(entry=>[String(entry.key||""),String(entry.identity||""),String(entry.idpel||""),String(entry.meter||""),String(entry.name||""),String(entry.dayKey||""),String(entry.hiddenAt||"")])];
+  const hiddenMetaSheet=XLSX.utils.aoa_to_sheet(hiddenMetaRows);
+  XLSX.utils.book_append_sheet(wb,hiddenMetaSheet,"OYONID INTERNAL HIDDEN");
+  wb.Workbook=wb.Workbook||{};wb.Workbook.Sheets=wb.SheetNames.map((name,index)=>({name,Hidden:index===2?2:0}));
+  if (wb.SheetNames.length !== 3 || !wb.SheetNames.includes("Pelanggan Tersisa") || !wb.SheetNames.includes("Realisasi Selesai") || !wb.SheetNames.includes("OYONID INTERNAL HIDDEN")) {
     showToast("❌ Gagal membuat sheet Excel realisasi. File tidak diunduh.");
     console.error("[OYONID] Workbook sheet validation failed", wb.SheetNames);
     return;
